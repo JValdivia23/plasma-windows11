@@ -29,6 +29,27 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 
 `Win` es `Meta` en KDE. Para fijar o quitar aplicaciones, usa el menú contextual de Inicio o de la barra. El extremo derecho de la barra muestra el escritorio. Los atajos nativos de bloqueo, portapapeles, cambio de salida de vídeo y escritorios se conservan.
 
+### Energía y batería
+
+Pulsa el icono de batería de la bandeja. **Power & Battery** conserva los perfiles, el porcentaje, el tiempo restante o de carga, los avisos y el control de bloqueo y suspensión de KDE. En una sesión en inglés verás estas filas:
+
+| Campo | Lectura |
+|---|---|
+| **Battery Size** | Energía útil al cargar por completo, en Wh. UPower suma las baterías internas. |
+| **Battery Health** | Capacidad actual de cada batería respecto a la de fábrica, en %. |
+| **Discharging** / **Charging** | Potencia que sale de las baterías o entra en ellas, en W. Si la carga se detiene, KDE indica el estado junto al porcentaje. |
+| **Idle Power** | Potencia media durante el último periodo de inactividad o bloqueo con el equipo despierto y sin cargador. Se calcula al volver o al comenzar una suspensión, con dos lecturas separadas al menos un minuto. |
+| **Deep Sleep** | Potencia media en W durante la última suspensión válida, incluida `s2idle`. Al pasar el puntero se muestran los Wh consumidos y la duración. |
+| **Standby** | Autonomía estimada en suspensión con la carga que queda y el consumo de **Deep Sleep**. |
+
+Para **Deep Sleep** y **Standby** cuenta una suspensión de al menos cinco minutos sin cargador, con lecturas válidas antes y después. Cerrar la tapa cuenta si el equipo entra en suspensión. El nombre «Deep Sleep» sigue la terminología de Omarchy; incluye la suspensión `s2idle` y no certifica un estado concreto del procesador. El widget usa las señales de suspensión y reanudación de logind y las lecturas de UPower, que pueden tener unos segundos de desfase.
+
+La potencia media es la pérdida de energía (Wh) dividida por el intervalo (horas). La autonomía en espera es la energía restante dividida por el consumo medido al dormir. **—** indica que faltan datos. Cada muestra se reemplaza cuando hay otra válida y caduca a los siete días o si cambia la capacidad plena.
+
+En un portátil con el indicador de KDE activo y los componentes de PowerDevil 6.8, el instalador habilita `org.plasmaw11.battery` en la bandeja del usuario. Conserva la visibilidad y la preferencia de porcentaje. Las lecturas se actualizan con las señales de UPower, logind y el bloqueo de pantalla. El indicador no solicita suspensiones, bloqueos ni alarmas. En equipos sin batería interna se mantiene el indicador de KDE.
+
+Para actualizar **solo la batería** de un perfil que ya incluye los temas globales, ejecuta `./battery.sh --dry-run`, `./battery.sh` y `./verify.sh`. Para volver al indicador de KDE sin cambiar el resto del escritorio, usa `./battery.sh --stock`. Los archivos de la variante quedan instalados e inactivos. Vuelve a activarla con `./battery.sh`. Al desactivar un indicador, Plasma elimina sus muestras; el respaldo conserva la configuración anterior.
+
 ## Instalar
 
 Usa la cuenta de la persona que empleará el equipo, en su sesión gráfica desbloqueada. Se necesita un panel de Plasma con Kickoff, tareas de solo iconos, bandeja y reloj digital; rutas XDG estándar; navegador predeterminado y un perfil de KDE ya inicializado. El instalador se detiene ante varios paneles, una versión de Plasma distinta de 6.8, enlaces en las rutas de destino o conflictos de teclado ajenos al perfil.
@@ -78,7 +99,7 @@ Cada aplicación del instalador guarda los archivos de usuario afectados, su est
    ./uninstall.sh
    ```
 
-   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios.
+   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Si se revierten solo actualizaciones de la batería, se recuperan sus archivos y la distribución de Plasma sin modificar los favoritos globales.
 4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
 
 La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus y GVfs. Recupera solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
@@ -88,12 +109,14 @@ La restauración conserva el proyecto, las copias y los paquetes instalados, ent
 ```sh
 python3 -B -m unittest discover -s tests
 node tests/menu.js
+node tests/energy.js
 ```
 
-Las pruebas de Python usan archivos y una base de datos temporales. Incluyen clasificación clara/oscura, contraste de selección, integridad de Bloom, vistas previas y restauración de versiones anteriores. La prueba opcional con Node evalúa las funciones de tamaño y centrado de Inicio en horizontal, vertical y portátil. `./verify.sh` comprueba los dos temas, la variante activa, el fondo adaptable, la sesión, el panel, Nautilus, los archivos instalados, KWin y los atajos. Funciona sin descargar archivos. La prueba física con teclado, dedos y rotación se realiza aparte.
+Las pruebas de Python usan archivos y una base de datos temporales. Incluyen clasificación clara/oscura, contraste de selección, integridad de Bloom, vistas previas, cambio de indicador y restauración de versiones anteriores. Las pruebas de Node evalúan el tamaño y el centrado de Inicio y los cálculos de energía con datos simulados. `./verify.sh` comprueba los dos temas, la variante activa, el fondo adaptable, la sesión, el panel, la batería cuando corresponda, Nautilus, los archivos instalados, KWin y los atajos. Funciona sin descargar archivos. La prueba física con teclado, dedos y rotación se realiza aparte.
 
 ### Componentes
 
+- [KDE PowerDevil 6.8.4](https://github.com/KDE/powerdevil/tree/v6.8.4/applets/batterymonitor): variante local del indicador de energía con lecturas adicionales. [Cambios, créditos y licencia LGPL-2.0-or-later](vendor/licenses/powerdevil/README.md). Usa módulos QML privados de Plasma 6.8; verificar la compatibilidad al cambiar de serie.
 - [Jeysef / KDE-Windows-Modern 1.3.0](https://github.com/Jeysef/KDE-Windows-Modern/tree/e211171add1422fee8b7c160a74742cad5197c93): esquemas de color, dos fondos, selección de iconos, Aurorae y referencia para el panel. Se ajustaron los colores complementarios para el diálogo de sesión. Véanse [créditos, licencias de iconos y fotografías](assets/Jeysef.md).
 - [YohakuSama / Windows-11-KDE-Theme 2.0.0](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b): Inicio, Vista de tareas, traducciones españolas, Snap Keys y Snap Layouts. Paquete Arch de referencia SHA-256: `551c56dd9605cbf179eca1c4f4351c9927a99b847e9ab6d861b1f91d0abb57ee`. Se adaptaron las ubicaciones y el menú contextual a Nautilus y los símbolos a Breeze. [Atribuciones](vendor/licenses/windows-11-kde-theme/ATTRIBUTION.md) y [licencia](vendor/licenses/windows-11-kde-theme/LICENSE).
 - Código propio bajo GPL-3.0; se respetan las licencias específicas de los componentes y materiales incluidos. Las imágenes Bloom son de Microsoft y tienen sus propios términos; el repositorio excluye tanto los originales como las vistas previas generadas. Se omiten los instaladores globales, los complementos nativos de terceros y las fuentes. No mezclar esta instalación con otros temas que utilicen los mismos identificadores de widgets o scripts.

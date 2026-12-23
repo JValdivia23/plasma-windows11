@@ -1,5 +1,5 @@
 """Per-user snapshots; never copy the activity database or unrelated documents."""
-from contextlib import closing
+from contextlib import closing, ExitStack
 from datetime import datetime
 from hashlib import sha256
 import json
@@ -9,6 +9,8 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+
+import battery
 
 HOME = Path.home()
 STATE = HOME / ".local/state/plasma-windows11"
@@ -119,7 +121,10 @@ def restore_plan(original, snapshot=None):
 
 def restore(original, dry_run, snapshot=None):
     root, files, manifest = restore_plan(original, snapshot)
-    print(f"Restauración: {root} · {len(files)} rutas y favoritos globales")
+    # A tray-only update never edits the application favorites. This also
+    # applies if there are several consecutive battery configuration changes.
+    tray_only = battery.LAYOUT in files and all(n == battery.LAYOUT or battery.owns(n) for n in files)
+    print(f"Restauración: {root} · {len(files)} rutas" + ("" if tray_only else " y favoritos globales"))
     if dry_run:
         return
     for proc in ("plasmashell", "kwin_wayland", "kwin_x11", "kactivitymanage", "kglobalacceld"):
@@ -128,11 +133,14 @@ def restore(original, dry_run, snapshot=None):
             raise RuntimeError("Cierra la sesión gráfica y ejecuta la restauración desde una TTY.")
     # Keep a separate recovery copy of everything about to be overwritten.
     capture(files)
-    with closing(sqlite3.connect(DATABASE.as_uri() + "?mode=rw", uri=True)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        db.execute("DELETE FROM ResourceLink WHERE usedActivity=':global' AND initiatingAgent=?", (AGENT,))
-        db.executemany("INSERT INTO ResourceLink (usedActivity, initiatingAgent, targettedResource) "
-                       "VALUES (':global', ?, ?)", [(AGENT, item) for item in manifest["favorites"]])
+    with ExitStack() as stack:
+        if not tray_only:
+            db = stack.enter_context(closing(sqlite3.connect(DATABASE.as_uri() + "?mode=rw", uri=True)))
+            stack.enter_context(db)
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM ResourceLink WHERE usedActivity=':global' AND initiatingAgent=?", (AGENT,))
+            db.executemany("INSERT INTO ResourceLink (usedActivity, initiatingAgent, targettedResource) "
+                           "VALUES (':global', ?, ?)", [(AGENT, item) for item in manifest["favorites"]])
         for name, saved in files.items():
             path = safe_path(name)
             if saved:

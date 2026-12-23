@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 
+import battery
 import themes
 from backups import (ACTIVE, AGENT, CONFIGS, HOME, STATE, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
@@ -120,6 +121,8 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
     data = {}
 
     def add(name, content):
+        if not options.get("battery") and battery.owns(".local/share/" + str(name)):
+            return
         data[".local/share/" + str(name)] = content if isinstance(content, bytes) else content.read_bytes()
 
     def tree(source, destination):
@@ -340,8 +343,77 @@ def verify(active):
     for name, raw in payload(active).items():
         require(safe_path(name).read_bytes() == raw, f"Ha cambiado {name}. Revisa el archivo antes de reaplicar.")
     Shortcuts().verify()
+    if active.get("battery"):
+        battery.check(battery.tray(shell), active["battery"])
+        print("Batería:", "detalles de energía" if active["battery"] == "extended" else "KDE original")
     print(f"OK · {active['profile']} · Windows 11 {mode.title()} · {wallpaper.title()} adaptable"
           f" · panel {panel['height']} px · Nautilus · KWin · atajos")
+
+
+def revision(data):
+    digest = hashlib.sha256()
+    for name, contents in sorted(data.items()):
+        digest.update(name.encode() + b"\0" + contents)
+    for folder in ("profiles", "desktop", "src"):
+        for path in sorted((ROOT / folder).glob("*")):
+            if path.is_file():
+                digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def validate_files(data, previous):
+    names = set(data) | CONFIGS
+    for name in names:
+        path = safe_path(name)
+        if name in data and name not in previous.get("managed", []):
+            require(not path.exists(), f"Ya existe una personalización ajena: {path}")
+    for dest in ("kwin/scripts", "plasma/plasmoids", "plasma/look-and-feel", "wallpapers"):
+        prefix = ".local/share/" + dest + "/"
+        for item in {name[len(prefix):].split("/")[0] for name in data if name.startswith(prefix)}:
+            require(not (Path("/usr/share") / dest / item).exists(),
+                    f"Ya se instaló otro paquete de sistema: {item}")
+            if not any(name.startswith(prefix + item + "/") for name in previous.get("managed", [])):
+                require(not (SHARE / dest / item).exists(), f"Ya existe otro paquete de usuario: {item}")
+    return names
+
+
+def update_battery(args):
+    """Update just the tray, leaving launchers, favorites, wallpaper and shortcuts alone."""
+    check_session()
+    require(ACTIVE.is_file(), "Instala antes el perfil del escritorio.")
+    previous = read_json(ACTIVE)
+    require(previous.get("complete") and "wallpaper" in previous, "Completa primero la instalación del perfil.")
+    mode = "stock" if args.stock else "extended"
+    require(battery.available() or args.stock, "Se necesita una batería interna y PowerDevil 6.8.")
+    if args.stock and not previous.get("battery"):
+        print("El perfil ya usa la batería original.")
+        return
+    active = dict(previous, battery=mode)
+    data = payload(active, dry_run=args.dry_run)
+    additions = {name: raw for name, raw in data.items() if battery.owns(name)}
+    validate_files(additions, previous)
+    print("Batería:", mode, "· Solo se actualizará el widget de la bandeja.")
+    if args.dry_run:
+        return
+    active["revision"] = revision(data)
+    active["managed"] = sorted(set(previous["managed"]) | set(additions))
+    changed = any(not safe_path(name).is_file() or safe_path(name).read_bytes() != raw
+                  for name, raw in additions.items())
+    if mode == previous.get("battery") and not changed:
+        battery.check(battery.tray(shell), mode)
+        print("Sin cambios.")
+        return
+    snapshot = capture(set(additions) | {battery.LAYOUT}, layout=shell("dumpCurrentLayoutJS"))
+    active.update(latest=snapshot, complete=False)
+    save_json(ACTIVE, active)
+    for name, raw in additions.items():
+        path = safe_path(name)
+        if not path.exists() or path.read_bytes() != raw:
+            write(path, raw, 0o644)
+    battery.configure(shell, mode, updating=changed)
+    active["complete"] = True
+    save_json(ACTIVE, active)
+    print("OK · Batería", mode)
 
 
 def install(args):
@@ -357,6 +429,7 @@ def install(args):
     # installer change and must not invalidate an otherwise current installation.
     mode = theme_mode()
     options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper,
+               "battery": previous.get("battery") or battery.initial_mode(shell),
                "bloom": wallpaper == "bloom" or previous.get("bloom", False),
                **splash_settings(previous)}
     missing = [pkg for pkg in ("nautilus", "gvfs-smb") if
@@ -364,6 +437,8 @@ def install(args):
     print(f"Perfil {args.profile}: {cfg['panelHeight']} px; Inicio:",
           "Kickoff" if args.native else "Windows Modern", flush=True)
     print(f"Temas globales: Windows 11 Light y Dark · selección: {mode} · fondo: {wallpaper}")
+    if options["battery"]:
+        print("Batería:", options["battery"])
     if missing:
         print("Paquetes necesarios:", ", ".join(missing))
         if args.dry_run:
@@ -372,26 +447,8 @@ def install(args):
         subprocess.run(["sudo", "pacman", "-S", "--needed", *missing], check=True)
     data = payload(options, download=args.wallpaper == "bloom", dry_run=args.dry_run,
                    bloom_dir=args.bloom_dir)
-    names = set(data) | CONFIGS
-    for name in names:
-        path = safe_path(name)
-        if name in data and name not in previous.get("managed", []):
-            require(not path.exists(), f"Ya existe una personalización ajena: {path}")
-    for dest in ("kwin/scripts", "plasma/plasmoids", "plasma/look-and-feel", "wallpapers"):
-        prefix = ".local/share/" + dest + "/"
-        for item in {name[len(prefix):].split("/")[0] for name in data if name.startswith(prefix)}:
-            require(not (Path("/usr/share") / dest / item).exists(),
-                    f"Ya se instaló otro paquete de sistema: {item}")
-            if not any(name.startswith(prefix + item + "/") for name in previous.get("managed", [])):
-                require(not (SHARE / dest / item).exists(), f"Ya existe otro paquete de usuario: {item}")
-    digest = hashlib.sha256()
-    for name, contents in sorted(data.items()):
-        digest.update(name.encode() + b"\0" + contents)
-    for folder in ("profiles", "desktop", "src"):
-        for path in sorted((ROOT / folder).glob("*")):
-            if path.is_file():
-                digest.update(path.read_bytes())
-    options["revision"] = digest.hexdigest()
+    names = validate_files(data, previous)
+    options["revision"] = revision(data)
     print(f"{len(data)} archivos de usuario · copia en {STATE}/snapshots")
     if args.dry_run:
         return
@@ -404,10 +461,12 @@ def install(args):
     active = dict(options, original=previous.get("original", snapshot), latest=snapshot,
                   managed=sorted(data), complete=False)
     save_json(ACTIVE, active)
+    battery_updated = False
     for name, raw in data.items():
         path = safe_path(name)
         if not path.exists() or path.read_bytes() != raw:
             write(path, raw, 0o644)
+            battery_updated |= battery.owns(name)
     print("Configurando archivos y apariencia…", flush=True)
     if options["guard_splash"]:
         run("systemctl", "--user", "daemon-reload")
@@ -419,6 +478,8 @@ def install(args):
     print("Configurando favoritos y panel…", flush=True)
     pins = pin_apps(cfg)
     configure_panel(cfg, args.native, pins, wallpaper)
+    if options["battery"]:
+        battery.configure(shell, options["battery"], updating=battery_updated)
     verify(active)
     active["complete"] = True
     save_json(ACTIVE, active)
@@ -436,6 +497,9 @@ def main():
     add.add_argument("--install-deps", action="store_true")
     add.add_argument("--dry-run", action="store_true")
     add.add_argument("--reapply", action="store_true", help="Reaplicar opciones y anclajes")
+    power = commands.add_parser("battery", help="Actualizar solo el widget de batería")
+    power.add_argument("--stock", action="store_true", help="Usar el indicador original de KDE")
+    power.add_argument("--dry-run", action="store_true")
     undo = commands.add_parser("restore")
     target = undo.add_mutually_exclusive_group()
     target.add_argument("--original", action="store_true")
@@ -455,6 +519,8 @@ def main():
         restore(args.original, args.dry_run, args.snapshot)
     elif args.command == "install":
         install(args)
+    elif args.command == "battery":
+        update_battery(args)
     else:
         verify(read_json(ACTIVE))
 

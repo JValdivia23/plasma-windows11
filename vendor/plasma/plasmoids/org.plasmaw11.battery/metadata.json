@@ -1,0 +1,25 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.plasmaw11.battery",
+        "Name": "Power & Battery (details)",
+        "Name[es]": "Energía y batería (detalles)",
+        "Description": "Power profiles, battery capacity, live power and standby estimates",
+        "Description[es]": "Perfiles de energía, capacidad, potencia y autonomía en suspensión",
+        "Authors": [
+            {"Name": "Sebastian Kügler"},
+            {"Name": "Kai Uwe Broulik"},
+            {"Name": "KDE contributors"},
+            {"Name": "plasma-windows11"}
+        ],
+        "Version": "1.0",
+        "Category": "System Information",
+        "EnabledByDefault": false,
+        "FormFactors": ["desktop"],
+        "Icon": "battery-full",
+        "License": "LGPL-2.0-or-later"
+    },
+    "X-Plasma-API-Minimum-Version": "6.8",
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "X-Plasma-Provides": ["org.kde.plasma.powermanagement"]
+}

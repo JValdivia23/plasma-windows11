@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: plasma-windows11 1.0\n"
+"PO-Revision-Date: 2026-12-23 17:00-0500\n"
+"Last-Translator: plasma-windows11\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Battery Size:"
+msgstr "Capacidad:"
+
+msgid "Usable energy at full charge, across all internal batteries."
+msgstr "Energía útil con la carga completa, sumando las baterías internas."
+
+msgid "Charging:"
+msgstr "Cargando:"
+
+msgid "Discharging:"
+msgstr "Descargando:"
+
+msgid "Current power flowing into or out of the system batteries."
+msgstr "Potencia que entra o sale de las baterías del equipo."
+
+msgid "Idle Power:"
+msgstr "En reposo:"
+
+msgid "Average while awake and idle or locked for at least one minute on battery."
+msgstr "Consumo medio sin cargador durante al menos un minuto de inactividad o bloqueo, con el equipo despierto."
+
+msgid "Deep Sleep:"
+msgstr "Consumo en suspensión:"
+
+msgid "Energy used during the last sleep: %1 in %2."
+msgstr "Energía consumida durante la última suspensión: %1 en %2."
+
+msgid "Average power during sleep. Requires at least five minutes suspended on battery. Closing the lid alone does not count."
+msgstr "Consumo medio en suspensión. Requiere al menos cinco minutos en suspensión sin cargador. Cerrar la tapa por sí solo no basta."
+
+msgid "Standby:"
+msgstr "Autonomía en espera:"
+
+msgid "Estimated time the remaining charge would last at the last measured sleep power."
+msgstr "Tiempo que duraría la carga restante con el último consumo medido en suspensión."

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import backups
+import battery
 import shortcuts
 import themes
 from profile import appearance, desktop_entry, settings, splash_settings
@@ -99,6 +100,21 @@ class SnapshotTests(unittest.TestCase):
         (self.home / ".config/link").symlink_to(self.home / self.file)
         with self.assertRaises(RuntimeError):
             backups.safe_path(".config/link")
+
+    def test_battery_rollback_keeps_new_favorites(self):
+        app = f".local/share/plasma/plasmoids/{battery.DETAILS}/metadata.json"
+        backups.write(self.home / battery.LAYOUT, b"stock")
+        copy = backups.capture({app, battery.LAYOUT})
+        backups.save_json(backups.ACTIVE, {"original": self.first, "latest": copy})
+        backups.write(self.home / battery.LAYOUT, b"extended")
+        backups.write(self.home / app, b"{}")
+        with closing(sqlite3.connect(backups.DATABASE)) as db, db:
+            db.execute("UPDATE ResourceLink SET targettedResource='latest' WHERE usedActivity=':global'")
+        backups.restore(False, False)
+        self.assertEqual((self.home / battery.LAYOUT).read_bytes(), b"stock")
+        self.assertFalse((self.home / app).exists())
+        self.assertEqual(backups.favorites(), ["latest"])
+        self.assertEqual(backups.read_json(backups.ACTIVE)["latest"], self.second)
 
     def test_preserve_desktop_actions(self):
         path = self.home / "test.desktop"
