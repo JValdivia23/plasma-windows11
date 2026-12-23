@@ -18,6 +18,8 @@ AGENT = "org.kde.plasma.favorites.applications"
 CONFIGS = {
     ".config/" + name for name in (
         "kdeglobals", "kwinrc", "kglobalshortcutsrc", "plasmarc", "plasmashellrc",
+        "kdedefaults/kdeglobals", "kdedefaults/kwinrc", "kdedefaults/plasmarc",
+        "kdedefaults/package", "kdedefaults/ksplashrc", "ksplashrc",
         "plasma-org.kde.plasma.desktop-appletsrc", "mimeapps.list",
         "kactivitymanagerd-statsrc", "gtk-3.0/bookmarks", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini",
         "gtk-3.0/colors.css", "gtk-4.0/colors.css", "gtk-3.0/window_decorations.css",
@@ -84,11 +86,12 @@ def capture(names, *, layout=None):
     return root.name
 
 
-def restore_plan(original):
+def restore_plan(original, snapshot=None):
     if not ACTIVE.is_file():
         raise RuntimeError("No hay una instalación activa en esta cuenta.")
     active = read_json(ACTIVE)
-    target = active["original" if original else "latest"]
+    # Only follow links from the active installation. A supplied ID is never a path.
+    target = snapshot if snapshot is not None else active["original" if original else "latest"]
     files = {}
     seen = set()
     # Additional files may have been introduced after the first release. Resolve
@@ -111,11 +114,11 @@ def restore_plan(original):
         if current == target:
             return root, files, manifest
         active = manifest["previous"]
-    raise ValueError("No se encontró la copia original.")
+    raise ValueError("La copia solicitada no pertenece a la instalación activa.")
 
 
-def restore(original, dry_run):
-    root, files, manifest = restore_plan(original)
+def restore(original, dry_run, snapshot=None):
+    root, files, manifest = restore_plan(original, snapshot)
     print(f"Restauración: {root} · {len(files)} rutas y favoritos globales")
     if dry_run:
         return
@@ -149,4 +152,7 @@ def restore(original, dry_run):
         save_json(ACTIVE, manifest["previous"])
     else:
         ACTIVE.unlink()
+    if ".local/share/systemd/user/plasma-w11-ksplash.path" in files and shutil.which("systemctl"):
+        if subprocess.run(["systemctl", "--user", "daemon-reload"]).returncode:
+            print("Recarga las unidades de usuario al iniciar sesión: systemctl --user daemon-reload")
     print("Configuración restaurada. Se conservan los paquetes y las copias de seguridad.")

@@ -1,0 +1,6 @@
+[Unit]
+Description=Preserve disabled KDE splash when switching Windows 11 themes
+PartOf=graphical-session.target
+
+[Path]
+PathChanged=%h/.config/kdedefaults/package

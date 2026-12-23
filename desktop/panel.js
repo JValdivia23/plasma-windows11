@@ -68,6 +68,7 @@
             if (d.screen !== p.screen) continue;
             d.wallpaperPlugin = "org.kde.image";
             d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+            d.writeConfig("DynamicMode", 0);
             d.writeConfig("Image", options.wallpaper);
         }
         print("OK");

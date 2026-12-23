@@ -51,14 +51,14 @@ BackgroundAlternate=76,194,255
 BackgroundNormal=76,194,255
 DecorationFocus=76,194,255
 DecorationHover=63,63,63
-ForegroundActive=255,255,255
-ForegroundInactive=159,159,159
-ForegroundLink=76,194,255
-ForegroundNegative=255,80,80
-ForegroundNeutral=255,170,50
-ForegroundNormal=255,255,255
-ForegroundPositive=80,200,100
-ForegroundVisited=200,200,200
+ForegroundActive=16,28,44
+ForegroundInactive=44,59,75
+ForegroundLink=0,46,90
+ForegroundNegative=100,9,26
+ForegroundNeutral=83,43,0
+ForegroundNormal=16,28,44
+ForegroundPositive=0,58,36
+ForegroundVisited=64,30,91
 
 [Colors:Tooltip]
 BackgroundAlternate=44,44,44
@@ -105,6 +105,7 @@ ForegroundVisited=200,200,200
 [General]
 ColorScheme=WindowsModernDark
 Name=Windows Modern Dark
+Name[es]=Windows 11 oscuro
 shadeSortColumn=true
 
 [KDE]

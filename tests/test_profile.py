@@ -1,6 +1,8 @@
 """Offline tests. The only writable home is created under a temporary directory."""
 from contextlib import closing, redirect_stdout
+from configparser import ConfigParser
 import io
+import json
 from pathlib import Path
 import sqlite3
 import sys
@@ -11,7 +13,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import backups
 import shortcuts
-from profile import desktop_entry, settings
+import themes
+from profile import appearance, desktop_entry, settings, splash_settings
 
 
 class SnapshotTests(unittest.TestCase):
@@ -63,11 +66,32 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT targettedResource FROM ResourceLink "
                                         "WHERE usedActivity='work'").fetchone(), ("other",))
 
+    def test_restore_named_copy_only_from_active_history(self):
+        with self.assertRaises(ValueError):
+            backups.restore(False, False, "../other")
+        backups.restore(False, False, self.second)
+        self.assertEqual((self.home / self.file).read_bytes(), b"version 1")
+        with self.assertRaises(ValueError):
+            backups.restore(False, False, self.second)
+
     def test_abort_before_bad_snapshot(self):
         (backups.STATE / "snapshots" / self.first / "home" / self.file).write_bytes(b"damaged")
         with self.assertRaises(RuntimeError):
             backups.restore(True, False)
         self.assertEqual((self.home / self.file).read_bytes(), b"version 2")
+
+    def test_restore_kde_defaults_when_upgrading_from_first_release(self):
+        config = ".config/kdedefaults/package"
+        theme = ".local/share/plasma/look-and-feel/org.plasmaw11.dark.desktop/metadata.json"
+        self.assertIn(config, backups.CONFIGS)
+        backups.write(self.home / config, b"org.cachyos.desktop")
+        latest = backups.capture(backups.CONFIGS | {theme})
+        backups.save_json(backups.ACTIVE, {"original": self.first, "latest": latest})
+        backups.write(self.home / config, b"org.plasmaw11.dark.desktop")
+        backups.write(self.home / theme, b"{}")
+        backups.restore(True, False)
+        self.assertEqual((self.home / config).read_bytes(), b"org.cachyos.desktop")
+        self.assertFalse((self.home / theme).exists())
 
     def test_reject_external_paths(self):
         with self.assertRaises(ValueError):
@@ -84,6 +108,93 @@ class SnapshotTests(unittest.TestCase):
         self.assertIn("Keywords[es]=New;", text)
         self.assertIn("Icon=/asset.svg", text)
         self.assertTrue(text.endswith("[Desktop Action new]\nIcon=other\n"))
+
+
+class ThemeTests(unittest.TestCase):
+    def test_preserve_splash_preference(self):
+        with patch("profile.kget", side_effect=["KSplashQML", "org.cachyos.desktop"]):
+            self.assertEqual(splash_settings({}), {"splash": "org.cachyos.desktop", "guard_splash": False})
+        with patch("profile.kget", return_value="none"), patch("profile.shutil.which", return_value=True), \
+                patch("profile.run", return_value="active"):
+            self.assertEqual(splash_settings({}), {"splash": "None", "guard_splash": True})
+        with self.assertRaises(ValueError):
+            themes.resources("sky", splash="None\n[KDE]", dry_run=True)
+
+    def test_kde_variants_and_previews(self):
+        data = themes.resources("sky", splash="org.cachyos.desktop")
+        for mode in themes.MODES:
+            folder = f"plasma/look-and-feel/{themes.package(mode)}/"
+            meta = json.loads(data[folder + "metadata.json"])
+            self.assertEqual(meta["KPlugin"]["Id"], themes.package(mode))
+            self.assertEqual(meta["KPackageStructure"], "Plasma/LookAndFeel")
+            defaults = data[folder + "contents/defaults"].decode()
+            self.assertIn("ColorScheme=" + themes.scheme(mode), defaults)
+            self.assertIn("theme=" + themes.decoration(mode), defaults)
+            self.assertIn("[Wallpaper]\nImage=PlasmaW11Sky", defaults)
+            self.assertIn("[ksplashrc][KSplash]\nTheme=org.cachyos.desktop", defaults)
+            self.assertFalse(any(f.startswith(folder + "contents/splash/") for f in data))
+            self.assertFalse(any(f.startswith(folder + "contents/layout") for f in data))
+            previews = folder + "contents/previews/"
+            self.assertTrue(data[previews + "preview.png"].startswith(b"\x89PNG"))
+            self.assertTrue(data[previews + "fullscreenpreview.jpg"].startswith(b"\xff\xd8"))
+            group = "images_dark" if mode == "dark" else "images"
+            self.assertIn(f"wallpapers/PlasmaW11Sky/contents/{group}/2560x1440.png", data)
+
+    def test_dark_choice_survives_reapplication(self):
+        self.assertEqual(themes.current_mode(themes.package("dark"), ""), "dark")
+        self.assertEqual(themes.current_mode("org.cachyos.desktop", "WindowsModernDark"), "dark")
+        self.assertEqual(themes.current_mode("org.cachyos.desktop", "WindowsModernLight"), "light")
+        with patch("profile.run", return_value="\n".join(map(themes.package, themes.MODES))) as run:
+            appearance("dark")
+            run.assert_any_call("plasma-apply-lookandfeel", "-k", "-a", themes.package("dark"))
+            for mode in themes.MODES:
+                run.assert_any_call("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "KDE",
+                                    "--key", f"Default{mode.title()}LookAndFeel", themes.package(mode))
+            self.assertNotIn("--resetLayout", str(run.call_args_list))
+
+    def test_adaptive_only(self):
+        settings = {"Image": themes.wallpaper_uri("bloom"), "DynamicMode": "0"}
+        self.assertEqual(themes.adaptive_wallpaper(settings, themes.WALLPAPERS), "bloom")
+        for override in [{"Image": settings["Image"] + "#dark"}, {"DynamicMode": "2"}]:
+            with self.assertRaises(RuntimeError):
+                themes.adaptive_wallpaper(settings | override, themes.WALLPAPERS)
+
+    def test_bloom_integrity_and_offline_checks(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(backups, "HOME", Path(tmp).resolve()), \
+                patch.object(themes, "urlopen") as network:
+            data = themes.resources("bloom", splash="None", dry_run=True, download=True)
+            self.assertIn("wallpapers/PlasmaW11Bloom/contents/images_dark/3840x2400.jpg", data)
+            self.assertIn(b"[ksplashrc][KSplash]\nTheme=None", data[
+                f"plasma/look-and-feel/{themes.package('dark')}/contents/defaults"])
+            with self.assertRaises(RuntimeError):
+                themes.resources("bloom", splash="None")
+            (Path(tmp) / "light.jpg").write_bytes(b"invalid image")
+            with self.assertRaises(RuntimeError):
+                themes.resources("bloom", splash="None", bloom_dir=Path(tmp))
+            network.assert_not_called()
+            network.return_value = io.BytesIO(b"unexpected response")
+            with self.assertRaises(RuntimeError):
+                themes.resources("bloom", splash="None", download=True)
+
+    def test_kde_classification_and_selection_contrast(self):
+        def rgb(value):
+            return [int(v) for v in value.split(",")]
+
+        def luminance(value):
+            components = [v / 255 for v in rgb(value)]
+            linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in components]
+            return sum(v * k for v, k in zip(linear, (.2126, .7152, .0722)))
+
+        for mode in themes.MODES:
+            colors = ConfigParser()
+            colors.read(themes.ASSETS / (themes.scheme(mode) + ".colors"))
+            r, g, b = rgb(colors["Colors:Window"]["BackgroundNormal"])
+            self.assertEqual((r * 11 + g * 16 + b * 5) // 32 < 192, mode == "dark")
+            selection = colors["Colors:Selection"]
+            for key, value in selection.items():
+                if key.startswith("foreground"):
+                    a, b = sorted(map(luminance, (selection["BackgroundNormal"], value)))
+                    self.assertGreaterEqual((b + .05) / (a + .05), 4.5, key)
 
 
 class FakeShortcuts(shortcuts.Shortcuts):

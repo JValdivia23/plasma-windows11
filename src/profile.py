@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 
+import themes
 from backups import (ACTIVE, AGENT, CONFIGS, HOME, STATE, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
 
@@ -25,7 +26,6 @@ PLASMA = "org.kde.plasma."
 MODERN = "org.kde.windowsmodern."
 KWIN = "org.kde.KWin"
 SCRIPTS = ["plasma-w11-close-or-power", MODERN + "snapkeys", MODERN + "snaplayouts"]
-THEME = "windows-modern-light-aurorae"
 KEYWORDS = {
     "org.gnome.Nautilus": "File Explorer;Explorer;Explorador de archivos;Explorador;Archivos;Carpetas;This PC;Este equipo;",
     "systemsettings": "Settings;Configuración;Configuracion;Ajustes;Panel de control;Control Panel;",
@@ -68,7 +68,7 @@ def check_session():
     require("KDE" in os.getenv("XDG_CURRENT_DESKTOP", "").split(":") and
             os.getenv("XDG_SESSION_TYPE") == "wayland", "Se requiere KDE Plasma en Wayland.")
     for cmd in ("qdbus6", "kreadconfig6", "kwriteconfig6", "kbuildsycoca6", "xdg-mime",
-                "plasma-apply-desktoptheme", "plasma-apply-colorscheme", "gdbus", "gio",
+                "plasma-apply-lookandfeel", "gdbus", "gio",
                 "spectacle", "plasma-systemmonitor", "xdg-user-dir", "pacman"):
         require(shutil.which(cmd), f"Falta {cmd}. Consulta README.md.")
     for pkg in ("plasma-desktop", "plasma-workspace", "kwin", "aurorae"):
@@ -116,7 +116,7 @@ def desktop_entry(source, terms, icon=None):
     return (main + "".join(rest)).encode()
 
 
-def payload():
+def payload(options, *, download=False, dry_run=False, bloom_dir=None):
     data = {}
 
     def add(name, content):
@@ -132,8 +132,14 @@ def payload():
         add("plasma-windows11/" + name, ASSETS / name)
     for name in ("WindowsModernLight.colors", "WindowsModernDark.colors"):
         add("color-schemes/" + name, ASSETS / name)
+    for name, raw in themes.resources(options["wallpaper"], splash=options["splash"], download=download,
+                                      keep_bloom=options["bloom"], dry_run=dry_run,
+                                      bloom_dir=bloom_dir).items():
+        add(name, raw)
     tree(ASSETS / "aurorae", "aurorae/themes")
     tree(ASSETS / "icons", "icons")
+    if options["guard_splash"]:
+        tree(DESKTOP / "systemd", "systemd/user")
     tree(DESKTOP / "close-or-power", "kwin/scripts/" + SCRIPTS[0])
     for name in ("kwin/scripts", "plasma/plasmoids", "locale/es/LC_MESSAGES"):
         tree(VENDOR / name, name)
@@ -173,21 +179,38 @@ def refresh_apps():
         write(bookmarks, (text + "\n".join(extra) + "\n").encode())
 
 
-def appearance():
+def theme_mode():
+    return themes.current_mode(kget("kdeglobals", "KDE", "LookAndFeelPackage"),
+                               kget("kdeglobals", "General", "ColorScheme"))
+
+
+def available_themes():
+    packages = run("plasma-apply-lookandfeel", "-l").splitlines()
+    for mode in themes.MODES:
+        require(themes.package(mode) in packages, f"KDE no detecta el tema {themes.package(mode)}")
+
+
+def appearance(mode):
+    available_themes()
+    for variant in themes.MODES:
+        kset("kdeglobals", "KDE", f"Default{variant.title()}LookAndFeel", themes.package(variant))
+    # Keep the native day/night preference and the existing Plasma layout.
+    run("plasma-apply-lookandfeel", "-k", "-a", themes.package(mode))
     kset("kdeglobals", "KDE", "SingleClick", "false")
-    kset("kdeglobals", "Icons", "Theme", "PlasmaW11")
-    if (kget("kdeglobals", "General", "ColorScheme") == "WindowsModernLight" and
-            kget("kdeglobals", "Colors:Complementary", "ForegroundNormal") != "252,252,252"):
-        run("plasma-apply-colorscheme", "BreezeLight")
-    run("plasma-apply-colorscheme", "WindowsModernLight")
-    run("plasma-apply-desktoptheme", "default")
-    run("gdbus", "emit", "--session", "--object-path", "/KGlobalSettings",
-        "--signal", "org.kde.KGlobalSettings.notifyChange", "4", "0")
-    for key, val in {
-        "library": "org.kde.kwin.aurorae", "theme": "__aurorae__svg__" + THEME,
-        "ButtonsOnLeft": "M", "ButtonsOnRight": "IAX",
-    }.items():
+    for key, val in {"ButtonsOnLeft": "M", "ButtonsOnRight": "IAX"}.items():
         kset("kwinrc", "org.kde.kdecoration2", key, val)
+
+
+def splash_settings(previous):
+    # KLookAndFeelManager always resets Engine to KSplashQML when the fallback
+    # contains Splash.qml. Retain the user's theme, including "None".
+    disabled = kget("ksplashrc", "KSplash", "Engine") == "none"
+    splash = "None" if disabled else kget("ksplashrc", "KSplash", "Theme") or "org.kde.breeze.desktop"
+    guard = disabled or previous.get("guard_splash", False)
+    if guard:
+        require(shutil.which("systemctl") and run("systemctl", "--user", "is-active",
+                "graphical-session.target") == "active", "Se necesita systemd de usuario para conservar KSplash.")
+    return {"splash": splash, "guard_splash": guard}
 
 
 def loaded(name):
@@ -231,11 +254,11 @@ def pin_apps(cfg):
     return pins
 
 
-def configure_panel(cfg, native, pins):
+def configure_panel(cfg, native, pins, wallpaper):
     options = {"height": cfg["panelHeight"], "native": native,
                "logo": str(SHARE / "plasma-windows11/start.svg"),
                "peekIcon": str(SHARE / "plasma-windows11/show-desktop.svg"),
-               "wallpaper": (SHARE / "plasma-windows11/sky.png").as_uri()}
+               "wallpaper": themes.wallpaper_uri(wallpaper)}
     code = (DESKTOP / "panel.js").read_text()
 
     def stage(name):
@@ -252,6 +275,32 @@ def configure_panel(cfg, native, pins):
         kset("kactivitymanagerd-statsrc", group, "ordering", ",".join(pins))
     require(stage("configure") == "OK", "No se pudo configurar el panel")
     require(stage("order") == "OK", "No se pudo ordenar el panel")
+
+
+def verify_theme(active, screen):
+    available_themes()
+    for variant in themes.MODES:
+        key = f"Default{variant.title()}LookAndFeel"
+        require(kget("kdeglobals", "KDE", key) == themes.package(variant),
+                f"Comprueba la variante {variant} de Ajustes rápidos.")
+    mode = theme_mode()
+    require(kget("kdeglobals", "KDE", "LookAndFeelPackage") == themes.package(mode),
+            "Selecciona Windows 11 claro u oscuro en Tema global.")
+    require(kget("kdeglobals", "General", "ColorScheme") == themes.scheme(mode),
+            "El esquema de color no coincide con el tema global.")
+    foreground = "252,252,252" if mode == "light" else "255,255,255"
+    require(kget("kdeglobals", "Colors:Complementary", "ForegroundNormal") == foreground,
+            "El diálogo de sesión tiene poco contraste.")
+    require(kget("kdeglobals", "Icons", "Theme") == "PlasmaW11", "Falta el tema de iconos.")
+    require("Theme: " + themes.decoration(mode) in dbus(KWIN, "/KWin", "supportInformation"),
+            "KWin no ha activado la decoración de ventana.")
+    if active.get("guard_splash") and active.get("splash") == "None":
+        require(run("systemctl", "--user", "is-active", "plasma-w11-ksplash.path") == "active" and
+                kget("ksplashrc", "KSplash", "Engine") == "none", "Se reactivó la bienvenida de Plasma.")
+    properties = dict(line.split(": ", 1) for line in shell("wallpaper", screen).splitlines()
+                      if ": " in line)
+    wallpaper = themes.adaptive_wallpaper(properties, themes.WALLPAPERS if active["bloom"] else ("sky",))
+    return mode, wallpaper
 
 
 def verify(active):
@@ -280,24 +329,19 @@ def verify(active):
     require(manager and manager.get_id() == "org.gnome.Nautilus.desktop",
             "La asociación GIO de carpetas no apunta a Nautilus.")
     require(kget("kdeglobals", "KDE", "SingleClick") == "false", "Falta la apertura con doble clic.")
-    require((SHARE / "plasma-windows11/sky.png").as_uri() in
-            shell("wallpaper", panel["screen"]), "El fondo de pantalla es diferente.")
-    require(kget("kdeglobals", "General", "ColorScheme") == "WindowsModernLight",
-            "No está activo el esquema de color claro.")
-    require(kget("kdeglobals", "Colors:Complementary", "ForegroundNormal") == "252,252,252",
-            "El diálogo de sesión tiene poco contraste.")
-    require(kget("kdeglobals", "Icons", "Theme") == "PlasmaW11", "Falta el tema de iconos.")
-    require("Theme: __aurorae__svg__" + THEME in dbus(KWIN, "/KWin", "supportInformation"),
-            "KWin no ha activado la decoración de ventana.")
+    require(all(k in active for k in ("wallpaper", "bloom", "splash", "guard_splash")),
+            "Perfil anterior a los temas globales. Actualízalo con ./install.sh --profile " + active["profile"])
+    mode, wallpaper = verify_theme(active, panel["screen"])
     require(all(loaded(script) and kget("kwinrc", "Plugins", script + "Enabled") == "true"
                 for script in SCRIPTS), "Faltan scripts activos o persistentes de KWin.")
     if cfg["touch"]:
         require(dbus(KWIN, "/VirtualKeyboard", "org.kde.kwin.VirtualKeyboard.available") == "true",
                 "El teclado virtual no está disponible. Comprueba la configuración de entrada.")
-    for name, raw in payload().items():
+    for name, raw in payload(active).items():
         require(safe_path(name).read_bytes() == raw, f"Ha cambiado {name}. Revisa el archivo antes de reaplicar.")
     Shortcuts().verify()
-    print(f"OK · {active['profile']} · panel {panel['height']} px · Nautilus · KWin · atajos")
+    print(f"OK · {active['profile']} · Windows 11 {mode.title()} · {wallpaper.title()} adaptable"
+          f" · panel {panel['height']} px · Nautilus · KWin · atajos")
 
 
 def install(args):
@@ -307,26 +351,39 @@ def install(args):
     keys = Shortcuts()
     keys.conflicts()
     previous = read_json(ACTIVE) if ACTIVE.exists() else {}
+    wallpaper = args.wallpaper or previous.get("wallpaper", "sky")
+    require(not args.bloom_dir or wallpaper == "bloom", "Usa --bloom-dir con --wallpaper bloom.")
+    # The active mode belongs to KDE. A switch in System Settings is not an
+    # installer change and must not invalidate an otherwise current installation.
+    mode = theme_mode()
+    options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper,
+               "bloom": wallpaper == "bloom" or previous.get("bloom", False),
+               **splash_settings(previous)}
     missing = [pkg for pkg in ("nautilus", "gvfs-smb") if
                subprocess.run(["pacman", "-Qq", pkg], capture_output=True).returncode != 0]
     print(f"Perfil {args.profile}: {cfg['panelHeight']} px; Inicio:",
           "Kickoff" if args.native else "Windows Modern", flush=True)
+    print(f"Temas globales: Windows 11 Light y Dark · selección: {mode} · fondo: {wallpaper}")
     if missing:
         print("Paquetes necesarios:", ", ".join(missing))
         if args.dry_run:
             return
         require(args.install_deps, "Usa --install-deps para instalar los paquetes necesarios.")
         subprocess.run(["sudo", "pacman", "-S", "--needed", *missing], check=True)
-    data = payload()
+    data = payload(options, download=args.wallpaper == "bloom", dry_run=args.dry_run,
+                   bloom_dir=args.bloom_dir)
     names = set(data) | CONFIGS
     for name in names:
         path = safe_path(name)
         if name in data and name not in previous.get("managed", []):
             require(not path.exists(), f"Ya existe una personalización ajena: {path}")
-    for dest in ("kwin/scripts", "plasma/plasmoids"):
-        for item in (VENDOR / dest).iterdir():
-            require(not (Path("/usr/share") / dest / item.name).exists(),
-                    f"Ya se instaló otro paquete de sistema: {item.name}")
+    for dest in ("kwin/scripts", "plasma/plasmoids", "plasma/look-and-feel", "wallpapers"):
+        prefix = ".local/share/" + dest + "/"
+        for item in {name[len(prefix):].split("/")[0] for name in data if name.startswith(prefix)}:
+            require(not (Path("/usr/share") / dest / item).exists(),
+                    f"Ya se instaló otro paquete de sistema: {item}")
+            if not any(name.startswith(prefix + item + "/") for name in previous.get("managed", [])):
+                require(not (SHARE / dest / item).exists(), f"Ya existe otro paquete de usuario: {item}")
     digest = hashlib.sha256()
     for name, contents in sorted(data.items()):
         digest.update(name.encode() + b"\0" + contents)
@@ -334,7 +391,7 @@ def install(args):
         for path in sorted((ROOT / folder).glob("*")):
             if path.is_file():
                 digest.update(path.read_bytes())
-    options = {"profile": args.profile, "native": args.native, "revision": digest.hexdigest()}
+    options["revision"] = digest.hexdigest()
     print(f"{len(data)} archivos de usuario · copia en {STATE}/snapshots")
     if args.dry_run:
         return
@@ -352,13 +409,16 @@ def install(args):
         if not path.exists() or path.read_bytes() != raw:
             write(path, raw, 0o644)
     print("Configurando archivos y apariencia…", flush=True)
+    if options["guard_splash"]:
+        run("systemctl", "--user", "daemon-reload")
+        run("systemctl", "--user", "start", "plasma-w11-ksplash.path")
     refresh_apps()
-    appearance()
+    appearance(mode)
     print("Configurando KWin y atajos…", flush=True)
     configure_kwin(keys)
     print("Configurando favoritos y panel…", flush=True)
     pins = pin_apps(cfg)
-    configure_panel(cfg, args.native, pins)
+    configure_panel(cfg, args.native, pins, wallpaper)
     verify(active)
     active["complete"] = True
     save_json(ACTIVE, active)
@@ -370,11 +430,16 @@ def main():
     add = commands.add_parser("install")
     add.add_argument("--profile", choices=("base", "surface-go3", "huawei-d14"), default="base")
     add.add_argument("--native", action="store_true", help="Usar Inicio de KDE (Kickoff)")
+    add.add_argument("--wallpaper", choices=themes.WALLPAPERS,
+                     help="Fondo adaptable: sky (incluido) o bloom (descarga verificada). Conserva la elección previa.")
+    add.add_argument("--bloom-dir", type=Path, help="Leer light.jpg y dark.jpg verificados de una carpeta local")
     add.add_argument("--install-deps", action="store_true")
     add.add_argument("--dry-run", action="store_true")
     add.add_argument("--reapply", action="store_true", help="Reaplicar opciones y anclajes")
     undo = commands.add_parser("restore")
-    undo.add_argument("--original", action="store_true")
+    target = undo.add_mutually_exclusive_group()
+    target.add_argument("--original", action="store_true")
+    target.add_argument("--snapshot", metavar="ID", help="Volver a una copia de la instalación activa")
     undo.add_argument("--dry-run", action="store_true")
     commands.add_parser("verify")
     args = parser.parse_args()
@@ -387,7 +452,7 @@ def main():
         lock = (STATE / "operation.lock").open("a")
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     if args.command == "restore":
-        restore(args.original, args.dry_run)
+        restore(args.original, args.dry_run, args.snapshot)
     elif args.command == "install":
         install(args)
     else:

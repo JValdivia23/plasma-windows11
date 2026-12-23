@@ -1,0 +1,8 @@
+[Unit]
+Description=Keep the existing disabled KDE splash preference
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/grep -Fxq -e org.plasmaw11.light.desktop -e org.plasmaw11.dark.desktop %h/.config/kdedefaults/package
+ExecCondition=/usr/bin/grep -Fxq Theme=None %h/.config/kdedefaults/ksplashrc
+ExecStart=/usr/bin/kwriteconfig6 --file ksplashrc --group KSplash --key Engine none
