@@ -31,22 +31,24 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 
 ### Energía y batería
 
-Pulsa el icono de batería de la bandeja. **Power & Battery** conserva los perfiles, el porcentaje, el tiempo restante o de carga, los avisos y el control de bloqueo y suspensión de KDE. En una sesión en inglés verás estas filas:
+Los tres perfiles (`base`, `surface-go3` y `huawei-d14`) incluyen el indicador ampliado. En portátiles con batería interna, PowerDevil 6.8, UPower y el indicador de KDE activo, el instalador lo habilita automáticamente. En equipos sin batería interna se conserva el indicador de KDE.
 
-| Campo | Lectura |
-|---|---|
-| **Battery Size** | Energía útil al cargar por completo, en Wh. UPower suma las baterías internas. |
-| **Battery Health** | Capacidad actual de cada batería respecto a la de fábrica, en %. |
-| **Discharging** / **Charging** | Potencia que sale de las baterías o entra en ellas, en W. Si la carga se detiene, KDE indica el estado junto al porcentaje. |
-| **Idle Power** | Potencia media durante el último periodo de inactividad o bloqueo con el equipo despierto y sin cargador. Se calcula al volver o al comenzar una suspensión, con dos lecturas separadas al menos un minuto. |
-| **Deep Sleep** | Potencia media en W durante la última suspensión válida, incluida `s2idle`. Al pasar el puntero se muestran los Wh consumidos y la duración. |
-| **Standby** | Autonomía estimada en suspensión con la carga que queda y el consumo de **Deep Sleep**. |
+Pulsa el icono de batería de la bandeja para abrir **Energía y batería** (*Power & Battery*). Se conservan los perfiles de energía, el porcentaje, el tiempo restante o de carga, los avisos y el control de bloqueo y suspensión de KDE. Las etiquetas y sus ayudas siguen el idioma de Plasma. Las cifras respetan el formato regional: por ejemplo, `2,3 W` en España y `2.3 W` en México. Si cambias el idioma en KDE, vuelve a iniciar sesión para aplicarlo. La traducción viene incluida.
+
+| Español | Inglés | Lectura |
+|---|---|---|
+| **Capacidad** | **Battery Size** | Energía útil al cargar por completo, en Wh. UPower suma las baterías internas. |
+| **Estado de salud de la batería** | **Battery Health** | Capacidad actual de cada batería respecto a la de fábrica, en %. |
+| **Descargando** / **Cargando** | **Discharging** / **Charging** | Potencia que sale de las baterías o entra en ellas, en W. Si la carga se detiene, KDE indica el estado junto al porcentaje. |
+| **En reposo** | **Idle Power** | Potencia media durante el último periodo de inactividad o bloqueo con el equipo despierto y sin cargador. Se calcula al volver o al comenzar una suspensión, con dos lecturas separadas al menos un minuto. |
+| **Consumo en suspensión** | **Deep Sleep** | Potencia media en W durante la última suspensión válida, incluida `s2idle`. Al pasar el puntero se muestran los Wh consumidos y la duración. |
+| **Autonomía en espera** | **Standby** | Tiempo estimado en suspensión con la carga que queda y el consumo de **Deep Sleep**. |
 
 Para **Deep Sleep** y **Standby** cuenta una suspensión de al menos cinco minutos sin cargador, con lecturas válidas antes y después. Cerrar la tapa cuenta si el equipo entra en suspensión. El nombre «Deep Sleep» sigue la terminología de Omarchy; incluye la suspensión `s2idle` y no certifica un estado concreto del procesador. El widget usa las señales de suspensión y reanudación de logind y las lecturas de UPower, que pueden tener unos segundos de desfase.
 
 La potencia media es la pérdida de energía (Wh) dividida por el intervalo (horas). La autonomía en espera es la energía restante dividida por el consumo medido al dormir. **—** indica que faltan datos. Cada muestra se reemplaza cuando hay otra válida y caduca a los siete días o si cambia la capacidad plena.
 
-En un portátil con el indicador de KDE activo y los componentes de PowerDevil 6.8, el instalador habilita `org.plasmaw11.battery` en la bandeja del usuario. Conserva la visibilidad y la preferencia de porcentaje. Las lecturas se actualizan con las señales de UPower, logind y el bloqueo de pantalla. El indicador no solicita suspensiones, bloqueos ni alarmas. En equipos sin batería interna se mantiene el indicador de KDE.
+El indicador `org.plasmaw11.battery` conserva la visibilidad y la preferencia de porcentaje de la bandeja del usuario. Las lecturas se actualizan con las señales de UPower, logind y el bloqueo de pantalla. El indicador no solicita suspensiones, bloqueos ni alarmas.
 
 Para actualizar **solo la batería** de un perfil que ya incluye los temas globales, ejecuta `./battery.sh --dry-run`, `./battery.sh` y `./verify.sh`. Para volver al indicador de KDE sin cambiar el resto del escritorio, usa `./battery.sh --stock`. Los archivos de la variante quedan instalados e inactivos. Vuelve a activarla con `./battery.sh`. Al desactivar un indicador, Plasma elimina sus muestras; el respaldo conserva la configuración anterior.
 
@@ -113,6 +115,8 @@ node tests/energy.js
 ```
 
 Las pruebas de Python usan archivos y una base de datos temporales. Incluyen clasificación clara/oscura, contraste de selección, integridad de Bloom, vistas previas, cambio de indicador y restauración de versiones anteriores. Las pruebas de Node evalúan el tamaño y el centrado de Inicio y los cálculos de energía con datos simulados. `./verify.sh` comprueba los dos temas, la variante activa, el fondo adaptable, la sesión, el panel, la batería cuando corresponda, Nautilus, los archivos instalados, KWin y los atajos. Funciona sin descargar archivos. La prueba física con teclado, dedos y rotación se realiza aparte.
+
+La prueba de traducciones comprueba las etiquetas y las ayudas de la batería para `es_ES`, `es_MX`, `es_CO`, `es_PE` y `es_AR`. Cuando están disponibles Qt Quick Test y los módulos de Plasma 6.8, Python también abre el componente QML fuera de pantalla con formatos de España y México. Usa `localedef` en una carpeta temporal y datos simulados, sin conectarse a la sesión ni a la batería real.
 
 ### Componentes
 

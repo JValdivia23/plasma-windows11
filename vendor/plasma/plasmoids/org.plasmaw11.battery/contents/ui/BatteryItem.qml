@@ -33,7 +33,9 @@ PlasmaComponents3.ItemDelegate {
 
     function watts(value: real): string {
         if (!(value > 0)) return "—";
-        return value < 0.005 ? "< 0.01 W" : value.toLocaleString(Qt.locale(), "f", value < 1 ? 2 : 1) + " W";
+        const belowLimit = value < 0.005;
+        const display = belowLimit ? 0.01 : value;
+        return (belowLimit ? "< " : "") + display.toLocaleString(Qt.locale(), "f", value < 1 ? 2 : 1) + " W";
     }
 
     // NOTE: According to the UPower spec this property is only valid for primary batteries, however
