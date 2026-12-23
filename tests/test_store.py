@@ -1,0 +1,200 @@
+"""Check the real installer and snapshots against a private home and a simulated Plasma session."""
+from argparse import Namespace
+from contextlib import closing, redirect_stdout
+from configparser import ConfigParser
+import io
+import json
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import backups
+import profile
+import store
+
+ENTRY = """[Desktop Entry]
+Name=Shelly
+Name[es_MX]=Shelly
+Name[en_GB]=Shelly
+Name[sv]=Shelly
+Type=Application
+Exec=/usr/bin/shelly-ui %u
+Icon=shelly
+Categories=System;Utility;
+Keywords=package;store;pacman;
+Keywords[es_MX]=paquetes;
+MimeType=x-scheme-handler/appstream;
+Actions=FlatpakInstall;
+
+[Desktop Action FlatpakInstall]
+Name=Flatpak Install
+Name[es]=Instalar Flatpak
+Icon=flatpak-symbolic
+Exec=/usr/bin/shelly-ui --page flatpak-install
+"""
+
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name).resolve()
+        self.apps = self.home / "system/applications"
+        self.apps.mkdir(parents=True)
+        self.desktop = self.apps / store.APP
+        self.desktop.write_text(ENTRY)
+
+    def test_localized_launcher_keeps_links_and_actions(self):
+        target = self.home / store.APP
+        target.write_bytes(store.launcher(self.desktop))
+        self.assertEqual(store.launcher(target), target.read_bytes())
+        self.assertEqual(self.desktop.read_text(), ENTRY)
+        self.assertEqual(target.read_text().split("[Desktop Action ")[1], ENTRY.split("[Desktop Action ")[1])
+        cfg = ConfigParser(interpolation=None)
+        cfg.read(target)
+        app = cfg["Desktop Entry"]
+        self.assertEqual((app["Name"], app["Name[es]"], app["Name[sv]"]), ("Store", "Tienda", "Shelly"))
+        self.assertNotIn("Name[es_MX]", app)
+        self.assertNotIn("Name[en_GB]", app)
+        self.assertEqual(app["Exec"], "/usr/bin/shelly-ui %u")
+        self.assertEqual(app["TryExec"], "/usr/bin/shelly-ui")
+        self.assertEqual(app["Icon"], "shelly")
+        self.assertEqual(app["MimeType"], "x-scheme-handler/appstream;")
+        self.assertIn("paquetes;", app["Keywords[es_MX]"])
+        for key in ("Keywords", "Keywords[es]", "Keywords[es_MX]"):
+            words = app[key].lower().split(";")
+            for query in ("shelly", "store", "tienda", "microsoft store"):
+                for token in query.split():
+                    self.assertTrue(any(word.startswith(token) for word in words), (key, query))
+        if shutil.which("desktop-file-validate"):
+            self.assertFalse(subprocess.check_output(["desktop-file-validate", target]))
+        self.desktop.write_text(ENTRY.replace("shelly-ui", "other"))
+        with self.assertRaises(RuntimeError):
+            store.launcher(self.desktop)
+
+    def test_selection_uses_only_preinstalled_or_repository_package(self):
+        missing = []
+        with patch.object(store, "UI", self.home / "shelly-ui"), patch("store.subprocess.run") as run:
+            self.assertFalse(store.select(False, self.apps, missing))
+            run.assert_not_called()
+            run.return_value.returncode = 1
+            self.assertFalse(store.select(None, self.apps, missing))
+            with self.assertRaises(RuntimeError):
+                store.select(True, self.apps, missing)
+            self.assertEqual(missing, [])
+            run.return_value.returncode = 0
+            self.assertTrue(store.select(None, self.apps, missing))
+            run.assert_called_with(["pacman", "-Si", "shelly"], capture_output=True)
+            self.assertEqual(missing, ["shelly"])
+
+    def test_pins_for_every_profile_and_discover_fallback(self):
+        for name in ("base", "surface-go3", "huawei-d14"):
+            cfg = profile.settings(name)
+            for app in [*cfg["pins"], store.DISCOVER]:
+                if not app.startswith("preferred://"):
+                    (self.apps / app).touch()
+            with self.subTest(profile=name), patch.object(profile, "APPS", self.apps), \
+                    patch.object(profile, "SHARE", self.home), patch.object(profile, "dbus") as dbus, \
+                    patch.object(profile, "favorites", return_value=["applications:" + store.DISCOVER]):
+                pins = profile.pin_apps(cfg, shelly=True, previous={})
+                self.assertEqual(len(set(pins)), 12)
+                self.assertIn(store.APP, pins[:6])
+                self.assertNotIn(store.DISCOVER, pins)
+                self.assertEqual(dbus.call_args_list[0].args[2:],
+                                 ("UnlinkResourceFromActivity", backups.AGENT, "applications:" + store.DISCOVER, ":global"))
+                self.assertIn(store.DISCOVER, profile.pin_apps(cfg, shelly=False, previous={}))
+        self.assertEqual(profile.task_launchers(True), profile.task_launchers(False) + ["applications:" + store.APP])
+        (self.apps / store.DISCOVER).unlink()
+        with patch.object(profile, "APPS", self.apps), patch.object(profile, "SHARE", self.home), \
+                patch.object(profile, "dbus"), patch.object(profile, "favorites", return_value=[]):
+            pins = profile.pin_apps(cfg, shelly=False, previous={})
+            self.assertNotIn(store.DISCOVER, pins)
+            self.assertNotIn(store.APP, pins)
+
+    def test_first_run_preferences_and_foreign_launchers(self):
+        with patch.object(backups, "HOME", self.home):
+            self.assertEqual(profile.store_changes(True, {}), {store.SETTINGS: store.DEFAULTS})
+            backups.write(self.home / store.SETTINGS, b'{"DefaultPageDropDown":"update"}')
+            self.assertEqual(profile.store_changes(True, {}), {})
+            self.assertEqual(profile.store_changes(False, {"managed": [store.SETTINGS]}), {})
+            backups.write(self.home / store.LAUNCHER, b"custom")
+            with self.assertRaisesRegex(RuntimeError, "personalización ajena"):
+                profile.validate_files({store.LAUNCHER: b"new"}, {})
+            self.assertNotIn(store.LAUNCHER, profile.store_changes(False, {}))
+
+    def test_install_repeat_disable_and_restore(self):
+        state = self.home / ".local/state/plasma-windows11"
+        active = state / "active.json"
+        service = self.home / "org.freedesktop.FileManager1.service"
+        service.write_text("Exec=/usr/bin/nautilus --gapplication-service\n")
+        ui = self.home / "shelly-ui"
+        database = self.home / "database"
+        with closing(sqlite3.connect(database)) as db, db:
+            db.execute("CREATE TABLE ResourceLink(usedActivity,initiatingAgent,targettedResource)")
+            db.execute("INSERT INTO ResourceLink VALUES (':global',?,?)", (backups.AGENT, "applications:" + store.DISCOVER))
+        self.enterContext(patch.multiple(backups, HOME=self.home, STATE=state, ACTIVE=active, DATABASE=database))
+        self.enterContext(patch.multiple(profile, APPS=self.apps, SHARE=self.home / ".local/share",
+                                         FILE_MANAGER_SERVICE=service, STATE=state, ACTIVE=active))
+        self.enterContext(patch.object(store, "UI", ui))
+        self.enterContext(patch("shortcuts.Shortcuts"))
+        self.enterContext(patch("profile.battery.initial_mode", return_value=None))
+        self.enterContext(patch("profile.splash_settings", return_value={"splash": "None", "guard_splash": False}))
+        self.enterContext(patch("profile.theme_mode", return_value="dark"))
+        self.enterContext(patch("profile.themes.previews", return_value={"preview.png": b"preview"}))
+        for name in ("check_session", "configure_kwin", "appearance", "refresh_apps", "shell", "dbus", "verify"):
+            self.enterContext(patch.object(profile, name, return_value=""))
+        panel = self.enterContext(patch("profile.configure_panel"))
+        self.enterContext(patch("backups.shutil.which", return_value=None))
+        proc = self.enterContext(patch("subprocess.run"))
+        proc.return_value.returncode = 0
+        self.enterContext(redirect_stdout(io.StringIO()))
+        args = Namespace(profile="base", native=False, shelly=None, dry_run=True, reapply=False,
+                         install_deps=False, wallpaper="sky", bloom_dir=None)
+        profile.install(args)
+        self.assertFalse(active.exists())
+        self.assertFalse((self.home / store.LAUNCHER).exists())
+        args.dry_run = False
+        with self.assertRaisesRegex(RuntimeError, "--install-deps"):
+            profile.install(args)
+        self.assertFalse(any(call.args[0][0] == "sudo" for call in proc.call_args_list))
+
+        def install_package(cmd, **kwargs):
+            if cmd[0] == "sudo":
+                self.assertEqual(cmd, ["sudo", "pacman", "-S", "--needed", "shelly"])
+                ui.touch(mode=0o755)
+            return proc.return_value
+
+        args.install_deps = True
+        proc.side_effect = install_package
+        profile.install(args)
+        proc.side_effect = None
+        first = active.read_bytes()
+        self.assertIn(store.APP, panel.call_args.args[2])
+        self.assertEqual((self.home / store.SETTINGS).read_bytes(), store.DEFAULTS)
+        self.assertEqual((self.home / store.ICON).read_bytes(), (profile.ASSETS / "store.svg").read_bytes())
+        profile.install(args)
+        self.assertEqual(active.read_bytes(), first)
+        panel.assert_called_once()
+        args.shelly = False
+        profile.install(args)
+        for name in (store.SETTINGS, store.LAUNCHER, store.ICON):
+            self.assertFalse((self.home / name).exists())
+        proc.return_value.returncode = 1  # No active session during restoration.
+        backups.restore(False, False)
+        self.assertEqual(active.read_bytes(), first)
+        self.assertEqual((self.home / store.SETTINGS).read_bytes(), store.DEFAULTS)
+        self.assertTrue((self.home / store.LAUNCHER).exists())
+        prefs = {"DefaultPageDropDown": "packages", "NewInstall": False}
+        backups.save_json(self.home / store.SETTINGS, prefs)
+        backups.restore(True, False)
+        self.assertEqual(json.loads((self.home / store.SETTINGS).read_text()), prefs)
+        self.assertFalse((self.home / store.ICON).exists())
+        self.assertFalse((self.home / store.LAUNCHER).exists())
+        self.assertEqual(self.desktop.read_text(), ENTRY)
+        self.assertEqual(backups.favorites(), ["applications:" + store.DISCOVER])

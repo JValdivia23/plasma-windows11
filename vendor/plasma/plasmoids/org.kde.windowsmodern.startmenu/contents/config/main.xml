@@ -35,7 +35,10 @@
     </entry>
 
     <entry name="favoriteApps" type="StringList">
-      <default>preferred://browser,preferred://filemanager,systemsettings.desktop,org.kde.discover.desktop,org.kde.kate.desktop,org.kde.konsole.desktop</default>
+      <default>preferred://browser,preferred://filemanager,systemsettings.desktop,org.kde.kate.desktop,org.kde.konsole.desktop</default>
+    </entry>
+    <entry name="useShelly" type="Bool">
+      <default>false</default>
     </entry>
     <entry name="favoriteSystemActions" type="StringList">
       <default>logout,reboot,shutdown</default>

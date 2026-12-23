@@ -13,6 +13,7 @@ import sys
 import time
 
 import battery
+import store
 import themes
 from backups import (ACTIVE, AGENT, CONFIGS, HOME, STATE, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
@@ -22,6 +23,7 @@ ASSETS = ROOT / "assets"
 DESKTOP = ROOT / "desktop"
 VENDOR = ROOT / "vendor"
 APPS = Path("/usr/share/applications")
+FILE_MANAGER_SERVICE = Path("/usr/share/dbus-1/services/org.freedesktop.FileManager1.service")
 SHARE = HOME / ".local/share"
 PLASMA = "org.kde.plasma."
 MODERN = "org.kde.windowsmodern."
@@ -137,7 +139,7 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
         add("color-schemes/" + name, ASSETS / name)
     for name, raw in themes.resources(options["wallpaper"], splash=options["splash"], download=download,
                                       keep_bloom=options["bloom"], dry_run=dry_run,
-                                      bloom_dir=bloom_dir).items():
+                                      bloom_dir=bloom_dir, shelly=options.get("shelly", False)).items():
         add(name, raw)
     tree(ASSETS / "aurorae", "aurorae/themes")
     tree(ASSETS / "icons", "icons")
@@ -153,7 +155,11 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
         if source.exists():
             icon = SHARE / "plasma-windows11/files.svg" if app == "org.gnome.Nautilus" else None
             add("applications/" + source.name, desktop_entry(source, terms, icon))
-    service = Path("/usr/share/dbus-1/services/org.freedesktop.FileManager1.service")
+    if options.get("shelly"):
+        require(store.installed(APPS), "Falta Shelly. Revisa el paquete shelly y su lanzador.")
+        data[store.LAUNCHER] = store.launcher(APPS / store.APP)
+        data[store.ICON] = (ASSETS / "store.svg").read_bytes()
+    service = FILE_MANAGER_SERVICE
     require(service.exists() and re.search(r"^Exec=(/usr/bin/)?nautilus ", service.read_text(), re.M),
             "El servicio de Nautilus no coincide con el de Arch.")
     add("dbus-1/services/" + service.name, service)
@@ -236,29 +242,44 @@ def configure_kwin(keys):
     keys.apply()
 
 
-def pin_apps(cfg):
+def pin_apps(cfg, *, shelly, previous):
     # Change only global application favorites, through KActivities' public interface.
-    pins = [app for app in cfg["pins"] if app.startswith("preferred://") or
+    candidates = [store.DISCOVER if app == store.APP and not shelly else app for app in cfg["pins"]]
+    pins = [app for app in candidates if app.startswith("preferred://") or
             (APPS / app).exists() or (SHARE / "applications" / app).exists()][:12]
     resources = [app if app.startswith("preferred://") else "applications:" + app for app in pins]
     old = favorites()
+    remove = {"org.kde.dolphin.desktop", "preferred://filemanager"}
+    for name in ("org.kde.kontact.desktop", store.DISCOVER):
+        if not (APPS / name).exists():
+            remove.add(name)
+    if shelly:
+        remove.add(store.DISCOVER)
+    elif previous.get("shelly"):
+        remove.add(store.APP)
     for item in old:
         name = item.removeprefix("applications:")
-        if name in ("org.kde.dolphin.desktop", "org.kde.kontact.desktop", "org.kde.discover.desktop",
-                    "preferred://filemanager") and item not in resources:
-            if name in ("org.kde.kontact.desktop", "org.kde.discover.desktop") and (APPS / name).exists():
-                continue
+        if name in remove and item not in resources:
             dbus("org.kde.ActivityManager", "/ActivityManager/Resources/Linking",
                  "UnlinkResourceFromActivity", AGENT, item, ":global")
     for item in resources:
-        if item not in old:
+        if item not in old and item.removeprefix("applications:") not in old:
             dbus("org.kde.ActivityManager", "/ActivityManager/Resources/Linking",
                  "LinkResourceToActivity", AGENT, item, ":global")
     return pins
 
 
+def task_launchers(shelly):
+    launchers = ["applications:org.gnome.Nautilus.desktop", "preferred://browser"]
+    if shelly:
+        launchers.append("applications:" + store.APP)
+    return launchers
+
+
 def configure_panel(cfg, native, pins, wallpaper):
+    shelly = store.APP in pins
     options = {"height": cfg["panelHeight"], "native": native,
+               "shelly": shelly, "launchers": task_launchers(shelly),
                "logo": str(SHARE / "plasma-windows11/start.svg"),
                "peekIcon": str(SHARE / "plasma-windows11/show-desktop.svg"),
                "wallpaper": themes.wallpaper_uri(wallpaper)}
@@ -324,8 +345,13 @@ def verify(active):
     require(types[:len(expected)] == expected and types.count(PLASMA + "panelspacer") == 2,
             "Orden de widgets inesperado: " + str(types))
     tasks = widgets[types.index(PLASMA + "icontasks")]
-    require(tasks["launchers"] == "applications:org.gnome.Nautilus.desktop,preferred://browser",
+    require(tasks["launchers"] == ",".join(task_launchers(active.get("shelly"))),
             f"Anclajes inesperados: {tasks['launchers']}")
+    if active.get("shelly"):
+        pins = [item.removeprefix("applications:") for item in favorites()]
+        require(pins.count(store.APP) == 1 and store.DISCOVER not in pins,
+                "Revisa el anclaje de Shelly en Inicio.")
+        print("Tienda: Shelly · Inicio y barra de tareas")
     require(run("xdg-mime", "query", "default", "inode/directory") == "org.gnome.Nautilus.desktop",
             "Nautilus no es el explorador predeterminado.")
     manager = Gio.AppInfo.get_default_for_type("inode/directory", False)
@@ -375,6 +401,21 @@ def validate_files(data, previous):
             if not any(name.startswith(prefix + item + "/") for name in previous.get("managed", [])):
                 require(not (SHARE / dest / item).exists(), f"Ya existe otro paquete de usuario: {item}")
     return names
+
+
+def store_changes(shelly, previous):
+    """Only seed fresh settings. Once Shelly saves them they belong to the user."""
+    if shelly:
+        if not previous.get("shelly") and not safe_path(store.SETTINGS).exists():
+            return {store.SETTINGS: store.DEFAULTS}
+        return {}
+    managed = set(previous.get("managed", []))
+    changes = {name: None for name in (store.LAUNCHER, store.ICON) if name in managed}
+    if store.SETTINGS in managed:
+        path = safe_path(store.SETTINGS)
+        if path.is_file() and path.read_bytes() == store.DEFAULTS:
+            changes[store.SETTINGS] = None
+    return changes
 
 
 def update_battery(args):
@@ -434,9 +475,12 @@ def install(args):
                **splash_settings(previous)}
     missing = [pkg for pkg in ("nautilus", "gvfs-smb") if
                subprocess.run(["pacman", "-Qq", pkg], capture_output=True).returncode != 0]
+    options["shelly"] = store.select(args.shelly, APPS, missing)
     print(f"Perfil {args.profile}: {cfg['panelHeight']} px; Inicio:",
           "Kickoff" if args.native else "Windows Modern", flush=True)
     print(f"Temas globales: Windows 11 Light y Dark · selección: {mode} · fondo: {wallpaper}")
+    print("Tienda:", "Shelly · Inicio y barra de tareas" if options["shelly"] else
+          "sin integración de Shelly · Discover en Inicio si está disponible")
     if options["battery"]:
         print("Batería:", options["battery"])
     if missing:
@@ -447,7 +491,8 @@ def install(args):
         subprocess.run(["sudo", "pacman", "-S", "--needed", *missing], check=True)
     data = payload(options, download=args.wallpaper == "bloom", dry_run=args.dry_run,
                    bloom_dir=args.bloom_dir)
-    names = validate_files(data, previous)
+    changes = store_changes(options["shelly"], previous)
+    names = validate_files(data, previous) | changes.keys()
     options["revision"] = revision(data)
     print(f"{len(data)} archivos de usuario · copia en {STATE}/snapshots")
     if args.dry_run:
@@ -458,9 +503,20 @@ def install(args):
         print("Perfil ya aplicado. Sin cambios.")
         return
     snapshot = capture(names, layout=shell("dumpCurrentLayoutJS"))
+    managed = set(data)
+    if options["shelly"] and (store.SETTINGS in changes or store.SETTINGS in previous.get("managed", [])):
+        managed.add(store.SETTINGS)
     active = dict(options, original=previous.get("original", snapshot), latest=snapshot,
-                  managed=sorted(data), complete=False)
+                  managed=sorted(managed), complete=False)
     save_json(ACTIVE, active)
+    for name, raw in changes.items():
+        path = safe_path(name)
+        if raw is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("xb") as target:
+                target.write(raw)
     battery_updated = False
     for name, raw in data.items():
         path = safe_path(name)
@@ -476,7 +532,7 @@ def install(args):
     print("Configurando KWin y atajos…", flush=True)
     configure_kwin(keys)
     print("Configurando favoritos y panel…", flush=True)
-    pins = pin_apps(cfg)
+    pins = pin_apps(cfg, shelly=options["shelly"], previous=previous)
     configure_panel(cfg, args.native, pins, wallpaper)
     if options["battery"]:
         battery.configure(shell, options["battery"], updating=battery_updated)
@@ -491,6 +547,8 @@ def main():
     add = commands.add_parser("install")
     add.add_argument("--profile", choices=("base", "surface-go3", "huawei-d14"), default="base")
     add.add_argument("--native", action="store_true", help="Usar Inicio de KDE (Kickoff)")
+    add.add_argument("--shelly", action=argparse.BooleanOptionalAction,
+                     help="Integrar Shelly como tienda (por defecto, si está instalado o en pacman)")
     add.add_argument("--wallpaper", choices=themes.WALLPAPERS,
                      help="Fondo adaptable: sky (incluido) o bloom (descarga verificada). Conserva la elección previa.")
     add.add_argument("--bloom-dir", type=Path, help="Leer light.jpg y dark.jpg verificados de una carpeta local")

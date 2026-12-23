@@ -6,7 +6,13 @@ const defaults = ["documents", "downloads", "music", "pictures", "videos",
 const legacy = ["home", "documents", "pictures", "music", "downloads",
                 "recent", "thispc", "update", "terminal", "run"];
 
-function locations(i18n) {
+function softwareCenter(i18n, useShelly) {
+    return { key: "update", text: i18n("Software Center"), section: 0,
+             icon: useShelly ? "shelly" : "system-software-install-symbolic",
+             command: useShelly ? "shelly-ui" : "plasma-discover" };
+}
+
+function locations(i18n, useShelly) {
     return [
         { key: "documents", text: i18n("Documents"), icon: "document-multiple-symbolic", folder: "documents" },
         { key: "downloads", text: i18n("Downloads"), icon: "download-symbolic", folder: "downloads" },
@@ -19,7 +25,7 @@ function locations(i18n) {
         { key: "settings", text: i18n("Settings"), icon: "preferences-system-symbolic", command: "systemsettings" },
         // Preserve deliberately selected shortcuts from older releases.
         { key: "recent", text: i18n("Recent Items"), icon: "document-open-recent-symbolic", command: "nautilus recent:///" },
-        { key: "update", text: i18n("Software Center"), icon: "system-software-install-symbolic", command: "plasma-discover" },
+        softwareCenter(i18n, useShelly),
         { key: "terminal", text: i18n("Terminal"), icon: "utilities-terminal-symbolic", command: "konsole" },
         { key: "run", text: i18n("Run..."), icon: "system-run-symbolic", command: "krunner" }
     ];

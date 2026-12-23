@@ -14,7 +14,7 @@ Item {
     signal shortcutInvoked
 
     readonly property var selectedKeys: Locations.normalize(Plasmoid.configuration.rightColumnItems)
-    readonly property var visibleLocations: Locations.locations(i18n)
+    readonly property var visibleLocations: Locations.locations(i18n, Plasmoid.configuration.useShelly)
         .filter(location => selectedKeys.indexOf(location.key) >= 0)
     readonly property int buttonExtent: Math.max(24, Math.min(32,
         Math.floor(width / Math.max(1, visibleLocations.length))))

@@ -18,7 +18,7 @@ function appId(entry) {
 }
 
 const explicit = {
-    utilities: ["systemsettings", "org.kde.systemsettings", "org.kde.discover",
+    utilities: ["systemsettings", "org.kde.systemsettings", "org.kde.discover", "com.shellyorg.shelly",
         "org.kde.kcalc", "org.kde.kclock", "org.kde.spectacle", "org.kde.ark",
         "io.missioncenter.missioncenter", "org.kde.plasma-systemmonitor", "org.kde.kinfocenter", "org.kde.partitionmanager",
         "org.kde.filelight", "org.kde.ksystemlog", "org.kde.kcharselect",

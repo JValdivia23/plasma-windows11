@@ -16,6 +16,7 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 |---|---|
 | `Win` y escribir | Inicio. Busca «explorador», «configuracion», «recortes», «bloc de notas» o «administrador de tareas». |
 | `Win+E` · `Win+1` · `Win+2` | Abrir Nautilus · activar Archivos · activar el navegador predeterminado. |
+| `Win+3` | Abrir la Tienda (Shelly) cuando está integrada y se conservan los atajos numéricos de Plasma. |
 | `Win+I` · `Win+R` · `Win+S` | Preferencias del sistema · ejecutar con KRunner · buscar con KRunner. |
 | `Win+Tab` · `Alt+Tab` | Vista general · cambiar de ventana. |
 | `Win+←/→` · `Win+Z` | Acoplar a un lado · elegir una distribución de ventanas. |
@@ -28,6 +29,14 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 | `Ctrl+Alt+Supr` | Acceso de sesión de KDE si se conservan sus atajos de fábrica. |
 
 `Win` es `Meta` en KDE. Para fijar o quitar aplicaciones, usa el menú contextual de Inicio o de la barra. El extremo derecho de la barra muestra el escritorio. Los atajos nativos de bloqueo, portapapeles, cambio de salida de vídeo y escritorios se conservan.
+
+### Tienda de aplicaciones
+
+Los tres perfiles usan [Shelly](https://www.seafoam-labs.org/shelly-alpm/) como **Tienda** (*Store*) si está instalado o disponible en los repositorios de `pacman`. La bolsa azul de Windows 11 aparece en Inicio y en el tercer anclaje de la barra, después de Nautilus y del navegador. Busca `Shelly`, `Tienda`, `Store` o `Microsoft Store`. El acceso **Centro de software** del menú contextual de Inicio también abre Shelly.
+
+La tienda ofrece software de Linux. Se usa el lanzador `com.shellyorg.shelly.desktop` del paquete con una personalización local para ambas variantes de PlasmaW11. Conserva las acciones y los enlaces del lanzador. Si aún no existe `~/.config/shelly/settings.json`, se propone la página de recomendaciones, la cuadrícula de paquetes y el modo de color del sistema en las versiones compatibles. Se respetan las preferencias existentes, las confirmaciones de seguridad y las fuentes de paquetes. El perfil no habilita AUR ni Flatpak.
+
+Shelly sustituye a Discover en los favoritos del perfil. CachyOS Package Installer y Discover siguen disponibles si estaban instalados. Para exigir Shelly, añade `--shelly` al instalador. Para omitir o quitar la integración, ejecuta el instalador con tu perfil y `--no-shelly`: se recuperan los dos anclajes de la barra y Discover vuelve a Inicio si existe. El paquete Shelly permanece instalado. Al volver a ejecutar el instalador sin estas opciones, se aplica la detección automática.
 
 ### Energía y batería
 
@@ -56,7 +65,7 @@ Para actualizar **solo la batería** de un perfil que ya incluye los temas globa
 
 Usa la cuenta de la persona que empleará el equipo, en su sesión gráfica desbloqueada. Se necesita un panel de Plasma con Kickoff, tareas de solo iconos, bandeja y reloj digital; rutas XDG estándar; navegador predeterminado y un perfil de KDE ya inicializado. El instalador se detiene ante varios paneles, una versión de Plasma distinta de 6.8, enlaces en las rutas de destino o conflictos de teclado ajenos al perfil.
 
-Requisitos en Arch: `plasma-desktop`, `plasma-workspace`, `kwin`, `aurorae`, `breeze-icons`, `plasma5support`, `kglobalacceld`, `qt6-tools` (`qdbus6`), `kconfig`, `kservice`, `python`, `python-gobject`, `gdk-pixbuf2`, `librsvg`, `glib2`, `xdg-utils`, `xdg-user-dirs`, `spectacle`, `plasma-systemmonitor`, `systemd` de usuario y `procps-ng`. Nautilus y `gvfs-smb` se pueden instalar mediante la opción indicada abajo. Comprueba antes que el estado de paquetes sea compatible; el script no actualiza el sistema.
+Requisitos en Arch: `plasma-desktop`, `plasma-workspace`, `kwin`, `aurorae`, `breeze-icons`, `plasma5support`, `kglobalacceld`, `qt6-tools` (`qdbus6`), `kconfig`, `kservice`, `python`, `python-gobject`, `gdk-pixbuf2`, `librsvg`, `glib2`, `xdg-utils`, `xdg-user-dirs`, `spectacle`, `plasma-systemmonitor`, `systemd` de usuario y `procps-ng`. Comprueba antes que el estado de paquetes sea compatible; el script no actualiza el sistema.
 
 ```sh
 cd ~/Projects/plasma-windows11
@@ -65,7 +74,7 @@ cd ~/Projects/plasma-windows11
 ./verify.sh
 ```
 
-`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar imágenes. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para `pacman -S --needed` solo si faltan Nautilus o el soporte SMB. Ejecuta los scripts sin `sudo`.
+`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar imágenes. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para `pacman -S --needed` solo para los paquetes pendientes: `nautilus`, `gvfs-smb` y, cuando corresponda, `shelly`. El instalador consulta las bases locales de `pacman` y no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
 
 **Fondos.** En una instalación nueva sin `--wallpaper`, se usa `sky`, incluido en el proyecto. `--wallpaper bloom` añade el par original de 3840 × 2400 de Microsoft para uso local. La primera vez descarga unos 3 MB de la revisión indicada en [la referencia](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern). Para instalar sin conexión, añade `--bloom-dir /ruta/a/carpeta` con esas mismas imágenes como `light.jpg` y `dark.jpg`. Se validan por SHA-256 antes de modificar el escritorio. Si ya están instaladas se reutilizan. Las vistas previas se generan localmente a partir del fondo y los iconos, sin capturar el escritorio.
 
@@ -84,7 +93,7 @@ Para la MateBook, copia el directorio del proyecto y cambia `surface-go3` por `h
 - Plasma 6.8 puede reactivar la bienvenida de Breeze al cambiar un tema global. Si estaba desactivada, el perfil incluye `plasma-w11-ksplash.path` en la sesión gráfica del usuario. Al aplicar cualquiera de estas variantes con `Theme=None`, una tarea puntual conserva `Engine=none`. No requiere un proceso propio permanente. Si después prefieres otra bienvenida, selecciónala en **Splash Screen** y ejecuta de nuevo el instalador para incorporarla a las dos variantes.
 - `./install.sh --profile surface-go3 --native` usa Kickoff con el panel y los atajos del perfil. Para volver a Inicio de Windows Modern, ejecuta el instalador sin `--native`.
 - La primera carga de las categorías de Inicio puede tardar unos segundos. Las ediciones de QML de un componente que ya estaba cargado se ven al volver a entrar en Plasma. La instalación nunca cierra la sesión, apaga ni reinicia el equipo.
-- Las entradas de aplicación locales conservan el nombre y las acciones del sistema, y añaden términos de búsqueda en español e inglés. Al actualizar esas aplicaciones, ejecuta de nuevo el instalador para incorporar los cambios de sus archivos `.desktop`. Comprueba primero cualquier edición manual.
+- Las entradas de aplicación locales conservan las acciones del sistema y añaden términos de búsqueda en español e inglés. Solo cambia el nombre de Shelly. Al actualizar esas aplicaciones, ejecuta de nuevo el instalador para incorporar los cambios de sus archivos `.desktop`. Comprueba primero cualquier edición manual.
 - Dolphin continúa disponible. `inode/directory`, el servicio D-Bus `org.freedesktop.FileManager1`, las ubicaciones de Inicio y el primer anclaje apuntan a Nautilus. Las aplicaciones con un explorador integrado o llamadas directas a otro programa pueden abrir sus propios diálogos.
 - Los controles de ventana de GTK/libadwaita y algunas aplicaciones los dibuja la propia aplicación. Se conservan el idioma, las fuentes instaladas, los ajustes de entrada y pantalla, la red, los controladores, el arranque y el inicio de sesión. En la bandeja siguen disponibles los módulos de Plasma.
 
@@ -104,7 +113,7 @@ Cada aplicación del instalador guarda los archivos de usuario afectados, su est
    `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Si se revierten solo actualizaciones de la batería, se recuperan sus archivos y la distribución de Plasma sin modificar los favoritos globales.
 4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
 
-La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus y GVfs. Recupera solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
+La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs y Shelly. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
 
 ## Pruebas y procedencia
 
@@ -116,10 +125,13 @@ node tests/energy.js
 
 Las pruebas de Python usan archivos y una base de datos temporales. Incluyen clasificación clara/oscura, contraste de selección, integridad de Bloom, vistas previas, cambio de indicador y restauración de versiones anteriores. Las pruebas de Node evalúan el tamaño y el centrado de Inicio y los cálculos de energía con datos simulados. `./verify.sh` comprueba los dos temas, la variante activa, el fondo adaptable, la sesión, el panel, la batería cuando corresponda, Nautilus, los archivos instalados, KWin y los atajos. Funciona sin descargar archivos. La prueba física con teclado, dedos y rotación se realiza aparte.
 
+Las pruebas de la Tienda cubren la detección de Shelly, las búsquedas, el icono, los anclajes, las acciones del lanzador y la reversión con preferencias modificadas. Se ha validado el lanzador de `shelly 3.4.3-1` de CachyOS con KDE en un entorno aislado. Queda pendiente probar la aplicación en los equipos físicos.
+
 La prueba de traducciones comprueba las etiquetas y las ayudas de la batería para `es_ES`, `es_MX`, `es_CO`, `es_PE` y `es_AR`. Cuando están disponibles Qt Quick Test y los módulos de Plasma 6.8, Python también abre el componente QML fuera de pantalla con formatos de España y México. Usa `localedef` en una carpeta temporal y datos simulados, sin conectarse a la sesión ni a la batería real.
 
 ### Componentes
 
+- [Microsoft Store logo dark.svg](https://commons.wikimedia.org/wiki/File:Microsoft_Store_logo_dark.svg) de Microsoft, identificado como `PD-textlogo` en Wikimedia Commons. `assets/store.svg` adapta el dibujo vectorial y sus márgenes a Plasma. Las marcas pertenecen a Microsoft. El acceso abre [Shelly](https://github.com/Seafoam-Labs/Shelly-ALPM), sin afiliación a Microsoft ni acceso a su catálogo comercial.
 - [KDE PowerDevil 6.8.4](https://github.com/KDE/powerdevil/tree/v6.8.4/applets/batterymonitor): variante local del indicador de energía con lecturas adicionales. [Cambios, créditos y licencia LGPL-2.0-or-later](vendor/licenses/powerdevil/README.md). Usa módulos QML privados de Plasma 6.8; verificar la compatibilidad al cambiar de serie.
 - [Jeysef / KDE-Windows-Modern 1.3.0](https://github.com/Jeysef/KDE-Windows-Modern/tree/e211171add1422fee8b7c160a74742cad5197c93): esquemas de color, dos fondos, selección de iconos, Aurorae y referencia para el panel. Se ajustaron los colores complementarios para el diálogo de sesión. Véanse [créditos, licencias de iconos y fotografías](assets/Jeysef.md).
 - [YohakuSama / Windows-11-KDE-Theme 2.0.0](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b): Inicio, Vista de tareas, traducciones españolas, Snap Keys y Snap Layouts. Paquete Arch de referencia SHA-256: `551c56dd9605cbf179eca1c4f4351c9927a99b847e9ab6d861b1f91d0abb57ee`. Se adaptaron las ubicaciones y el menú contextual a Nautilus y los símbolos a Breeze. [Atribuciones](vendor/licenses/windows-11-kde-theme/ATTRIBUTION.md) y [licencia](vendor/licenses/windows-11-kde-theme/LICENSE).

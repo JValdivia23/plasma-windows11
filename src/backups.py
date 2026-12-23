@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 
 import battery
+import store
 
 HOME = Path.home()
 STATE = HOME / ".local/state/plasma-windows11"
@@ -106,7 +107,12 @@ def restore_plan(original, snapshot=None):
         root = STATE / "snapshots" / current
         manifest = read_json(root / "manifest.json")
         for name, digest in manifest["files"].items():
-            if name not in CONFIGS and not name.startswith(".local/share/"):
+            if name == store.SETTINGS:
+                # Never replace preferences saved by Shelly after first launch.
+                path = safe_path(name)
+                if path.exists() and path.read_bytes() != store.DEFAULTS:
+                    continue
+            elif name not in CONFIGS and not name.startswith(".local/share/"):
                 continue
             safe_path(name)
             saved = root / "home" / name

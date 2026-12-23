@@ -76,7 +76,7 @@ def bloom_image(mode, relative, download, bloom_dir):
     return data
 
 
-def previews(data, dark):
+def previews(data, dark, shelly=False):
     """Render the user's chosen background and a small, anonymous desktop preview."""
     import gi
     gi.require_version("GdkPixbuf", "2.0")
@@ -111,7 +111,7 @@ def previews(data, dark):
     rectangle(601, 771, 22, 15, dim)
     rectangle(608, 765, 22, 15, surface)
     icon("files.svg", 650, 757, 36)
-    icon("icons/PlasmaW11/apps/preferences-system.svg", 704, 758, 34)
+    icon("store.svg" if shelly else "icons/PlasmaW11/apps/preferences-system.svg", 704, 758, 34)
     rectangle(659, 793, 18, 4, accent)
     for i in range(3):
         rectangle(1098 + i * 23, 770, 12, 10, dim)
@@ -138,7 +138,7 @@ def previews(data, dark):
             "fullscreenpreview.jpg": screen.save_to_bufferv("jpeg", ["quality"], ["90"])[1]}
 
 
-def resources(wallpaper, *, splash, download=False, keep_bloom=False, dry_run=False, bloom_dir=None):
+def resources(wallpaper, *, splash, download=False, keep_bloom=False, dry_run=False, bloom_dir=None, shelly=False):
     if wallpaper not in WALLPAPERS:
         raise ValueError("Fondo desconocido: " + str(wallpaper))
     if not re.fullmatch(r"[\w .+-]+", splash):
@@ -189,7 +189,7 @@ def resources(wallpaper, *, splash, download=False, keep_bloom=False, dry_run=Fa
                 f"theme={decoration(mode)}\n"
             ).encode()
             files = ({"preview.png": b"", "fullscreenpreview.jpg": b""}
-                     if dry_run else previews(image, dark))
+                     if dry_run else previews(image, dark, shelly))
             for filename, contents in files.items():
                 result[prefix + "contents/previews/" + filename] = contents
     return result

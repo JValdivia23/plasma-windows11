@@ -29,7 +29,7 @@
                 showPinnedSection: true, showRecentSection: false,
                 showAllSection: true, showRightColumn: true,
                 rightColumnItems: ["documents", "downloads", "thispc", "settings"],
-                footerShortcutsMigrated: true, showSearchSuggestions: false
+                useShelly: options.shelly, footerShortcutsMigrated: true, showSearchSuggestions: false
             });
             ensure(view);
         }
@@ -55,7 +55,7 @@
             configure(spacer, "General", {expanding: true});
         }
         configure(ensure(plasma + "icontasks"), "General", {
-            launchers: ["applications:org.gnome.Nautilus.desktop", "preferred://browser"],
+            launchers: options.launchers,
             fill: false, groupingStrategy: 1, onlyGroupWhenFull: false, maxStripes: 1,
             groupedTaskVisualization: 1, showToolTips: true, iconSpacing: 1,
             separateLaunchers: false, hideLauncherOnStart: true

@@ -74,8 +74,9 @@ function findAppByUrls(entries, urls) {
     return idMatches.length === 1 ? idMatches[0] : null;
 }
 
-// Local adaptation: use the icons installed with KDE and Breeze.
+// Use the selected PlasmaW11 theme before searching hicolor for app artwork.
 const windowsApplicationIcons = Object.freeze({
+    "com.shellyorg.shelly": "shelly",
     "org.kde.dolphin": "org.kde.dolphin",
     "org.kde.systemsettings": "preferences-system",
     "systemsettings": "preferences-system",

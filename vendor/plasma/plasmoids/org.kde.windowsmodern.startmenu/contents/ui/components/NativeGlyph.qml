@@ -23,7 +23,7 @@ Kirigami.Icon {
     source: nativeSource
     fallback: fallbackRoleName || "go-next-symbolic"
     visible: nativeSource.length > 0
-    isMask: true
+    isMask: roleName !== "shelly"
     color: foreground
     animated: false
     roundToIconSize: false

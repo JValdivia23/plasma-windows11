@@ -1,0 +1,32 @@
+<!-- Microsoft Store, Windows 11. Adapted from Wikimedia Commons
+     File:Microsoft Store logo dark.svg (Microsoft, PD-textlogo). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="-12 -12 272 272">
+  <defs>
+    <linearGradient id="bag" gradientUnits="userSpaceOnUse" x1="109" y1="72" x2="152" y2="231">
+      <stop stop-color="#0669bc"/>
+      <stop offset=".715" stop-color="#1b4779"/>
+      <stop offset="1" stop-color="#233b61"/>
+    </linearGradient>
+    <linearGradient id="handle" x2="0" y2="1">
+      <stop stop-color="#30daff"/>
+      <stop offset="1" stop-color="#0194d4"/>
+    </linearGradient>
+    <linearGradient id="grip" x2="0" y2="1">
+      <stop stop-color="#1fb8fd"/>
+      <stop offset="1" stop-color="#0591f2"/>
+    </linearGradient>
+    <radialGradient id="shadow" cy=".2" r=".7">
+      <stop stop-color="#112c50" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#112c50" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#bag)" d="M0 42a10 10 0 0 1 10-10h228a10 10 0 0 1 10 10v166a40 40 0 0 1-40 40H40a40 40 0 0 1-40-40Z"/>
+  <path fill="url(#shadow)" d="M40 32h48v36H40z"/>
+  <path fill="url(#shadow)" d="M160 32h48v36h-48z"/>
+  <path fill="url(#handle)" d="M56 16A16 16 0 0 1 72 0h104a16 16 0 0 1 16 16v24a8 8 0 0 1-16 0V16H72v24a8 8 0 0 1-16 0Z"/>
+  <path fill="url(#grip)" d="M72 0h104v16H72z"/>
+  <path fill="#f25022" d="M72 88h48v48H72z"/>
+  <path fill="#7fba00" d="M128 88h48v48h-48z"/>
+  <path fill="#00a4ef" d="M72 144h48v48H72z"/>
+  <path fill="#ffb900" d="M128 144h48v48h-48z"/>
+</svg>

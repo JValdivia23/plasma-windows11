@@ -31,6 +31,7 @@ import org.kde.plasma.private.kicker 0.1 as Kicker
 import "components"
 import "pages"
 import "code/tools.js" as Tools
+import "code/footerLocations.js" as Locations
 import "code/theme.js" as Theme
 import "code/startMenuMetrics.js" as StartMetrics
 import "code/popupPosition.js" as PopupPosition
@@ -342,7 +343,7 @@ Item {
             || startButton.width <= 0 || startButton.height <= 0)
             return;
         const rawEntries = [
-            { text: i18n("Software Center"), icon: "applications-all-symbolic", command: "plasma-discover", section: 0 },
+            Locations.softwareCenter(i18n, Plasmoid.configuration.useShelly),
             { text: i18n("Power Management"), icon: "preferences-system-power-management-symbolic", command: "systemsettings kcm_powerdevilprofilesconfig", section: 0 },
             { text: i18n("System Information"), icon: "computer-symbolic", command: "kinfocenter", section: 0 },
             { text: i18n("System Monitor"), icon: "speedometer-symbolic", command: "plasma-systemmonitor", section: 1 },
