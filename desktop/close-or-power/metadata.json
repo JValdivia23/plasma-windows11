@@ -1,0 +1,14 @@
+{
+  "KPlugin": {
+    "Id": "plasma-w11-close-or-power",
+    "Name": "Close window or show power options",
+    "Name[es]": "Cerrar ventana o mostrar opciones de energía",
+    "Description": "Alt+F4 shows the session menu only when the desktop has focus.",
+    "Version": "1.0",
+    "License": "GPL-3.0-or-later",
+    "EnabledByDefault": false
+  },
+  "KPackageStructure": "KWin/Script",
+  "X-Plasma-API": "javascript",
+  "X-Plasma-MainScript": "code/main.js"
+}

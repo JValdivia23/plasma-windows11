@@ -1,0 +1,22 @@
+[Icon Theme]
+Name=Plasma W11
+Comment=Folders and common applications, with Breeze controls
+Inherits=breeze,hicolor
+FollowsColorScheme=true
+DisplayDepth=32
+KDE-Extensions=.svg
+Directories=places,apps
+
+[places]
+Context=Places
+Size=48
+Type=Scalable
+MinSize=16
+MaxSize=256
+
+[apps]
+Context=Applications
+Size=48
+Type=Scalable
+MinSize=16
+MaxSize=256

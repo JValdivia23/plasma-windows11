@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Snip to clipboard
+Name[es]=Recorte al portapapeles
+Exec=spectacle -b -r -c
+Icon=org.kde.spectacle
+NoDisplay=true
+OnlyShowIn=KDE;

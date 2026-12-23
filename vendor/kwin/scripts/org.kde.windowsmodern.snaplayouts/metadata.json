@@ -1,0 +1,24 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Yohaku"
+            }
+        ],
+        "BugReportUrl": "https://github.com/YohakuSama/Windows-11-KDE-Theme/issues",
+        "Category": "Window Management",
+        "Description": "Windows 11 26H2 Snap Layouts and Snap Assist for drag-to-top and caption maximize hover.",
+        "EnabledByDefault": false,
+        "Icon": "view-split-left-right",
+        "Id": "org.kde.windowsmodern.snaplayouts",
+        "License": "GPL-3.0-or-later",
+        "Name": "Windows 11: Snap Layouts",
+        "Name[zh_CN]": "Windows 11：贴靠布局（Snap Layouts）",
+        "Name[zh_TW]": "Windows 11：貼齊版面配置（Snap Layouts）",
+        "Version": "2.0.0",
+        "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme"
+    },
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

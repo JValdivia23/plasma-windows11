@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Power options
+Name[es]=Opciones de energía
+Comment=Choose a session or power action
+Comment[es]=Elegir una acción de sesión o de energía
+Keywords=Power;Restart;Shut down;Sleep;Sign out;Apagar;Reiniciar;Suspender;
+Keywords[es]=Apagar;Reiniciar;Suspender;Cerrar sesión;Power;Restart;Shut down;
+Type=Application
+Icon=system-shutdown
+Exec=qdbus6 org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt.promptAll
+Categories=System;
+OnlyShowIn=KDE;

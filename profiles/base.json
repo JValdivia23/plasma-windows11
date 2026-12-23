@@ -1,0 +1,11 @@
+{
+  "panelHeight": 46,
+  "touch": false,
+  "pins": [
+    "org.gnome.Nautilus.desktop", "preferred://browser", "systemsettings.desktop",
+    "org.kde.kwrite.desktop", "org.kde.kcalc.desktop", "org.kde.spectacle.desktop",
+    "org.kde.plasma-systemmonitor.desktop", "org.kde.kate.desktop",
+    "org.kde.discover.desktop", "org.kde.okular.desktop", "org.kde.gwenview.desktop",
+    "org.kde.konsole.desktop", "org.kde.ark.desktop"
+  ]
+}

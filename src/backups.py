@@ -1,0 +1,152 @@
+"""Per-user snapshots; never copy the activity database or unrelated documents."""
+from contextlib import closing
+from datetime import datetime
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+
+HOME = Path.home()
+STATE = HOME / ".local/state/plasma-windows11"
+ACTIVE = STATE / "active.json"
+DATABASE = HOME / ".local/share/kactivitymanagerd/resources/database"
+AGENT = "org.kde.plasma.favorites.applications"
+CONFIGS = {
+    ".config/" + name for name in (
+        "kdeglobals", "kwinrc", "kglobalshortcutsrc", "plasmarc", "plasmashellrc",
+        "plasma-org.kde.plasma.desktop-appletsrc", "mimeapps.list",
+        "kactivitymanagerd-statsrc", "gtk-3.0/bookmarks", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini",
+        "gtk-3.0/colors.css", "gtk-4.0/colors.css", "gtk-3.0/window_decorations.css",
+        "gtk-4.0/window_decorations.css", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css",
+    )
+} | {".local/state/kglobalshortcutsstaterc", ".local/state/plasmashellstaterc"}
+
+
+def read_json(path):
+    return json.loads(path.read_text())
+
+
+def write(path, data, mode=0o600):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(data)
+    try:
+        os.chmod(tmp.name, mode)
+        os.replace(tmp.name, path)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+
+
+def save_json(path, obj):
+    write(path, (json.dumps(obj, ensure_ascii=False, indent=2) + "\n").encode())
+
+
+def safe_path(name):
+    if not name.startswith((".config/", ".local/share/", ".local/state/")) or ".." in Path(name).parts:
+        raise ValueError(f"Ruta inesperada: {name}")
+    path = HOME / name
+    if path.resolve() != path or path.is_symlink() or (path.exists() and not path.is_file()):
+        raise RuntimeError(f"Ruta especial o enlace: {path}. Se conserva intacta.")
+    return path
+
+
+def favorites():
+    with closing(sqlite3.connect(DATABASE.as_uri() + "?mode=ro", uri=True)) as db:
+        return [row[0] for row in db.execute(
+            "SELECT targettedResource FROM ResourceLink WHERE usedActivity=':global' "
+            "AND initiatingAgent=? ORDER BY targettedResource", (AGENT,))]
+
+
+def capture(names, *, layout=None):
+    root = STATE / "snapshots" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    root.mkdir(parents=True, mode=0o700)
+    files = {}
+    for name in sorted(names):
+        path = safe_path(name)
+        if not path.exists():
+            files[name] = None
+            continue
+        dst = root / "home" / name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, dst)
+        files[name] = sha256(dst.read_bytes()).hexdigest()
+    if layout:
+        write(root / "layout.js", layout.encode())
+    if shutil.which("pacman"):
+        write(root / "packages.txt", subprocess.check_output(["pacman", "-Q"]))
+    save_json(root / "manifest.json", {"files": files, "favorites": favorites(),
+                                     "previous": read_json(ACTIVE) if ACTIVE.exists() else None})
+    print("Respaldo:", root, flush=True)
+    return root.name
+
+
+def restore_plan(original):
+    if not ACTIVE.is_file():
+        raise RuntimeError("No hay una instalación activa en esta cuenta.")
+    active = read_json(ACTIVE)
+    target = active["original" if original else "latest"]
+    files = {}
+    seen = set()
+    # Additional files may have been introduced after the first release. Resolve
+    # each path against the first snapshot that managed it, without rewriting backups.
+    while active:
+        current = active["latest"]
+        if not current or not current.replace("-", "").isdigit() or current in seen:
+            raise ValueError("Identificador de copia inválido")
+        seen.add(current)
+        root = STATE / "snapshots" / current
+        manifest = read_json(root / "manifest.json")
+        for name, digest in manifest["files"].items():
+            if name not in CONFIGS and not name.startswith(".local/share/"):
+                continue
+            safe_path(name)
+            saved = root / "home" / name
+            if digest and sha256(saved.read_bytes()).hexdigest() != digest:
+                raise RuntimeError(f"Copia incompleta: {name}")
+            files[name] = saved if digest else None
+        if current == target:
+            return root, files, manifest
+        active = manifest["previous"]
+    raise ValueError("No se encontró la copia original.")
+
+
+def restore(original, dry_run):
+    root, files, manifest = restore_plan(original)
+    print(f"Restauración: {root} · {len(files)} rutas y favoritos globales")
+    if dry_run:
+        return
+    for proc in ("plasmashell", "kwin_wayland", "kwin_x11", "kactivitymanage", "kglobalacceld"):
+        if subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", proc],
+                          stdout=subprocess.DEVNULL).returncode == 0:
+            raise RuntimeError("Cierra la sesión gráfica y ejecuta la restauración desde una TTY.")
+    # Keep a separate recovery copy of everything about to be overwritten.
+    capture(files)
+    with closing(sqlite3.connect(DATABASE.as_uri() + "?mode=rw", uri=True)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM ResourceLink WHERE usedActivity=':global' AND initiatingAgent=?", (AGENT,))
+        db.executemany("INSERT INTO ResourceLink (usedActivity, initiatingAgent, targettedResource) "
+                       "VALUES (':global', ?, ?)", [(AGENT, item) for item in manifest["favorites"]])
+        for name, saved in files.items():
+            path = safe_path(name)
+            if saved:
+                write(path, saved.read_bytes(), saved.stat().st_mode & 0o777)
+            else:
+                removed = path.exists()
+                path.unlink(missing_ok=True)
+                if removed and name.startswith(".local/share/"):
+                    parent = path.parent
+                    while parent != HOME / ".local/share":
+                        try:
+                            parent.rmdir()
+                        except OSError:
+                            break
+                        parent = parent.parent
+    if manifest["previous"]:
+        save_json(ACTIVE, manifest["previous"])
+    else:
+        ACTIVE.unlink()
+    print("Configuración restaurada. Se conservan los paquetes y las copias de seguridad.")

@@ -1,0 +1,39 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Yohaku"
+            }
+        ],
+        "BugReportUrl": "https://github.com/YohakuSama/Windows-11-KDE-Theme/issues",
+        "Category": "Windows and Tasks",
+        "Description": "Windows 11 26H2 taskbar Task View button for KDE Plasma 6 (opens KWin Overview / Win+Tab).",
+        "EnabledByDefault": true,
+        "FormFactors": [
+            "desktop"
+        ],
+        "Icon": "window-duplicate",
+        "Id": "org.kde.windowsmodern.taskview",
+        "License": "GPL-3.0-or-later",
+        "Name": "Task View Button (Windows 11)",
+        "Version": "2.0.0",
+        "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme",
+        "Name[zh_CN]": "任务视图（Windows 11）",
+        "Description[zh_CN]": "打开 KWin 任务视图（Win+Tab）",
+        "Name[zh_SG]": "任务视图（Windows 11）",
+        "Description[zh_SG]": "打开 KWin 任务视图（Win+Tab）",
+        "Name[zh_Hans]": "任务视图（Windows 11）",
+        "Description[zh_Hans]": "打开 KWin 任务视图（Win+Tab）",
+        "Name[zh_TW]": "工作檢視（Windows 11）",
+        "Name[ja]": "タスク ビュー (Windows 11)",
+        "Name[ko]": "작업 보기 (Windows 11)",
+        "Name[de]": "Aktive Anwendungen (Windows 11)",
+        "Name[fr]": "Vue Tâches (Windows 11)",
+        "Name[es]": "Vista de tareas (Windows 11)",
+        "Name[ru]": "Представление задач (Windows 11)",
+        "Name[pt_BR]": "Visão de Tarefas (Windows 11)",
+        "Name[it]": "Visualizzazione attività (Windows 11)"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
