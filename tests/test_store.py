@@ -160,7 +160,8 @@ class StoreTests(unittest.TestCase):
         proc = self.enterContext(patch("subprocess.run"))
         proc.return_value.returncode = 0
         self.enterContext(redirect_stdout(io.StringIO()))
-        args = Namespace(profile="base", native=False, shelly=None, xremap=None, artcraft_launcher=False, dry_run=True, reapply=False,
+        args = Namespace(profile="base", native=False, shelly=None, xremap=None, artcraft_launcher=False,
+                         artcraft_apps=None, dry_run=True, reapply=False,
                          install_deps=False, wallpaper="sky", bloom_dir=None)
         return args, active, ui, proc, panel
 
@@ -334,17 +335,17 @@ class StoreTests(unittest.TestCase):
         self.tray_switch.assert_called_once()
         profile.configure_kwin.assert_called_once()
 
-    def test_add_word_preview_to_pre_sushi_desktop_and_restore_only_the_plugin(self):
+    def test_add_office_preview_to_pre_sushi_desktop_and_restore_only_the_plugin(self):
         args, active, ui, proc, panel = self.simulated_session()
         ui.touch(mode=0o755)
         args.dry_run = False
         profile.install(args)
         previous = json.loads(active.read_bytes())
-        plugin = self.home / backups.WORD_PREVIEW
-        self.assertEqual(plugin.read_bytes(), (profile.DESKTOP / "wordcraft.js").read_bytes())
+        plugin = self.home / backups.OFFICE_PREVIEW
+        self.assertEqual(plugin.read_bytes(), (profile.DESKTOP / "office.js").read_bytes())
         plugin.unlink()
-        previous["managed"].remove(backups.WORD_PREVIEW)
-        del previous["word_preview"], previous["file_preview"]
+        previous["managed"].remove(backups.OFFICE_PREVIEW)
+        del previous["office_preview"], previous["file_preview"]
         previous["revision"] = "before"
         backups.save_json(active, previous)
         args.dry_run = True
@@ -354,9 +355,9 @@ class StoreTests(unittest.TestCase):
         args.dry_run = False
         profile.install(args)
         first = active.read_bytes()
-        self.assertTrue(json.loads(first)["word_preview"])
+        self.assertTrue(json.loads(first)["office_preview"])
         self.assertTrue(json.loads(first)["file_preview"])
-        self.assertEqual(backups.restore_plan(False)[1], {backups.WORD_PREVIEW: None})
+        self.assertEqual(backups.restore_plan(False)[1], {backups.OFFICE_PREVIEW: None})
         profile.install(args)
         self.assertEqual(active.read_bytes(), first)
         panel.assert_called_once()
@@ -371,10 +372,10 @@ class StoreTests(unittest.TestCase):
         self.assertIn("custom", backups.favorites())
         self.assertEqual(json.loads(active.read_bytes()), previous)
 
-    def test_word_preview_preserves_foreign_plugin(self):
+    def test_office_preview_preserves_foreign_plugin(self):
         args, active, ui, proc, panel = self.simulated_session()
         ui.touch(mode=0o755)
-        plugin = self.home / backups.WORD_PREVIEW
+        plugin = self.home / backups.OFFICE_PREVIEW
         backups.write(plugin, b"custom")
         args.dry_run = False
         with self.assertRaisesRegex(RuntimeError, "personalización ajena"):
@@ -509,15 +510,107 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.desktop.read_text(), ENTRY)
         self.assertEqual(backups.favorites(), ["applications:" + store.DISCOVER])
 
+    def test_default_office_upgrade_from_word_only_and_minimal_choice(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.artcraft_launcher = True
+        self.enterContext(patch("artcraft.platform.machine", return_value="x86_64"))
+        self.enterContext(patch("artcraft.installed", return_value=True))
+        self.enterContext(patch("artcraft.GLib.get_user_data_dir", return_value=str(self.home / "local")))
+        self.enterContext(patch("artcraft.GLib.get_system_data_dirs", return_value=[str(self.apps.parent)]))
+        self.enterContext(patch("artcraft.executable", return_value=True))
+        install = self.enterContext(patch("artcraft.install_releases"))
+        for args.profile in ("base", "surface-go3", "huawei-d14"):
+            with self.subTest(profile=args.profile), redirect_stdout(io.StringIO()) as output:
+                profile.install(args)
+                for slug in ("wordcraft", "gridcraft", "deckcraft"):
+                    self.assertIn(slug + "-", output.getvalue())
+        install.assert_not_called()
+        args.dry_run = False
+        with self.assertRaisesRegex(RuntimeError, "--install-deps"):
+            profile.install(args)
+        self.assertFalse(active.exists())
+        args.artcraft_apps = False
+        profile.install(args)
+        minimal = backups.read_json(active)
+        self.assertFalse(minimal["artcraft_apps"])
+        args.artcraft_apps = None
+        profile.install(args)
+        self.assertEqual(backups.read_json(active), minimal)
+        install.assert_not_called()
+
+        # Upgrade the exact layout of a profile that predates office installation.
+        old = dict(minimal, revision="old", word_preview=True)
+        del old["office_preview"], old["artcraft_apps"]
+        backups.save_json(active, old)
+        plugin = self.home / backups.OFFICE_PREVIEW
+        plugin.write_bytes(b"previous Word renderer")
+        app_entry = "[Desktop Entry]\nName=Office\nType=Application\nExec=/usr/bin/true\n"
+        (self.apps / "ai.storyteller.wordcraft.desktop").write_text(app_entry)
+        args.install_deps = True
+        install.side_effect = RuntimeError("download failed")
+        with self.assertRaisesRegex(RuntimeError, "download failed"):
+            profile.install(args)
+        self.assertEqual(backups.read_json(active), old)
+        self.assertEqual(plugin.read_bytes(), b"previous Word renderer")
+
+        def install_missing(items):
+            self.assertEqual([i.slug for i in items], ["gridcraft", "deckcraft"])
+            for item in items:
+                (self.apps / f"ai.storyteller.{item.slug}.desktop").write_text(app_entry)
+
+        install.reset_mock()
+        install.side_effect = install_missing
+        profile.install(args)
+        new = backups.read_json(active)
+        self.assertTrue(new["office_preview"] and new["artcraft_apps"])
+        self.assertNotIn("word_preview", new)
+        self.assertEqual(plugin.read_bytes(), (profile.DESKTOP / "office.js").read_bytes())
+        self.assertEqual(set(backups.restore_plan(False)[1]), {backups.OFFICE_PREVIEW})
+        profile.install(args)
+        self.assertEqual(backups.read_json(active), new)
+        args.artcraft_apps = False
+        profile.install(args)
+        self.assertEqual(backups.read_json(active), dict(new, artcraft_apps=False))
+        install.assert_called_once()
+        panel.assert_called_once()
+        profile.configure_kwin.assert_called_once()
+        proc.return_value.returncode = 1
+        backups.restore(False, False)
+        self.assertEqual(plugin.read_bytes(), b"previous Word renderer")
+        self.assertEqual(backups.read_json(active), old)
+        self.assertTrue((self.apps / "ai.storyteller.deckcraft.desktop").exists())
+
+    def test_office_sandbox_dependencies_and_launcher_opt_out(self):
+        args, active, *_ = self.simulated_session()
+        select = self.enterContext(patch("artcraft.select", return_value=[]))
+        self.enterContext(patch("artcraft.installed", return_value=True))
+        self.enterContext(patch("artcraft.executable", return_value=False))
+        profile.install(args)
+        select.assert_not_called()
+        args.artcraft_apps = True
+        with self.assertRaisesRegex(RuntimeError, "--no-artcraft-launcher"):
+            profile.install(args)
+        args.artcraft_launcher = True
+        with redirect_stdout(io.StringIO()) as out:
+            profile.install(args)
+        self.assertIn("bubblewrap, util-linux", out.getvalue())
+        args.artcraft_apps = False
+        with redirect_stdout(io.StringIO()) as out:
+            profile.install(args)
+        self.assertNotIn("bubblewrap", out.getvalue())
+        self.assertFalse(active.exists())
+
     def test_artcraft_with_store_and_later_app_installation(self):
         args, active, ui, proc, panel = self.simulated_session()
         ui.touch(mode=0o755)
         args.artcraft_launcher = True
+        args.artcraft_apps = False
         entry = self.apps / artcraft.APP
         self.enterContext(patch("artcraft.installed", side_effect=entry.is_file))
         self.enterContext(patch("artcraft.platform.machine", return_value="x86_64"))
         proc.side_effect = lambda cmd, **kw: subprocess.CompletedProcess(cmd, int(cmd[1] == "-Si"))
-        release = self.enterContext(patch("artcraft.install_release"))
+        release = self.enterContext(patch("artcraft.install_releases"))
         profile.install(args)
         args.dry_run = False
         with self.assertRaisesRegex(RuntimeError, "--install-deps"):
@@ -525,9 +618,9 @@ class StoreTests(unittest.TestCase):
         release.assert_not_called()
         self.assertFalse(active.exists())
         args.install_deps = True
-        release.side_effect = lambda arch: entry.touch()
+        release.side_effect = lambda items: entry.touch()
         profile.install(args)
-        release.assert_called_once_with("x86_64")
+        release.assert_called_once_with([artcraft.release("artcraft-launcher")])
         pins = panel.call_args.args[2]
         self.assertIn(artcraft.APP, pins)
         self.assertIn(store.APP, pins)
@@ -568,6 +661,7 @@ class StoreTests(unittest.TestCase):
         ui.touch(mode=0o755)
         args.dry_run = False
         args.artcraft_launcher = True
+        args.artcraft_apps = False
         self.enterContext(patch("artcraft.installed", return_value=True))
         profile.install(args)
         previous = json.loads(active.read_text())
@@ -605,6 +699,7 @@ class StoreTests(unittest.TestCase):
         ui.touch(mode=0o755)
         args.dry_run = False
         args.artcraft_launcher = True
+        args.artcraft_apps = False
         self.enterContext(patch("artcraft.installed", return_value=True))
         profile.install(args)
         previous = json.loads(active.read_text())

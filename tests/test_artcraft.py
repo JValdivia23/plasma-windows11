@@ -1,4 +1,4 @@
-"""Offline tests for the launcher and optional applications. Never install packages."""
+"""Offline tests for the default suite and the minimal install. Never install packages."""
 import hashlib
 import io
 from pathlib import Path
@@ -38,7 +38,7 @@ class ArtCraftTests(unittest.TestCase):
     def test_existing_launcher_and_local_overrides(self):
         packaged = self.system / "applications" / artcraft.APP
         packaged.write_text(ENTRY)
-        self.assertIsNone(artcraft.select([]))
+        self.assertEqual(artcraft.select([], apps=False), [])
         local = self.local / "applications" / artcraft.APP
         for extra in ("Hidden=true", "NoDisplay=true", "TryExec=/missing/launcher"):
             local.write_text(ENTRY + extra + "\n")
@@ -54,11 +54,11 @@ class ArtCraftTests(unittest.TestCase):
         self.run.assert_not_called()
         self.network.assert_not_called()
 
-    def test_only_the_launcher_is_selected(self):
+    def test_minimal_install_selects_only_the_launcher(self):
         for name in (artcraft.PACKAGE, "artcraft-launcher", "artcraft-launcher-bin"):
             pending = ["nautilus"]
             self.run.side_effect = lambda cmd, **kw: subprocess.CompletedProcess(cmd, int(cmd[-1] != name))
-            self.assertIsNone(artcraft.select(pending))
+            self.assertEqual(artcraft.select(pending, apps=False), [])
             self.assertEqual(pending, ["nautilus", name])
         self.run.side_effect = None
         for arch in ("x86_64", "aarch64", "riscv64"):
@@ -67,34 +67,76 @@ class ArtCraftTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "riscv64"):
                         artcraft.select([])
                 else:
-                    self.assertEqual(artcraft.select([]), arch)
+                    self.assertEqual(artcraft.select([], apps=False), [artcraft.release("artcraft-launcher")])
         self.assertTrue(all(c.args[0][:2] == ["pacman", "-Si"] for c in self.run.call_args_list))
         self.network.assert_not_called()
 
     def test_release_size_hash_and_cleanup(self):
         data = b"test package"
-        release = (len(data), hashlib.sha256(data).hexdigest())
-        with patch.dict(artcraft.PACKAGES, {"x86_64": release}):
-            for invalid in (data[:-1], data + b"!", data.upper()):
-                self.network.return_value = io.BytesIO(invalid)
-                with self.assertRaisesRegex(RuntimeError, "SHA-256"):
-                    artcraft.install_release("x86_64")
+        releases = [artcraft.Release(slug, "1.0", "x86_64", len(data), hashlib.sha256(data).hexdigest())
+                    for slug in ("artcraft-launcher", "gridcraft")]
+        for invalid in (data[:-1], data + b"!", data.upper()):
+            self.network.side_effect = [io.BytesIO(data), io.BytesIO(invalid)]
+            with self.assertRaisesRegex(RuntimeError, "SHA-256"):
+                artcraft.install_releases(releases)
             self.run.assert_not_called()
 
-            def pacman(cmd, *, check):
-                self.assertTrue(check)
-                self.assertEqual(cmd[:-1], ["sudo", "pacman", "-U", "--needed"])
-                file = Path(cmd[-1])
-                self.assertEqual(file.read_bytes(), data)
-                self.assertEqual(self.network.call_args.args[0], artcraft.RELEASE + file.name)
-                self.assertTrue(file.name.endswith("-linux-x86_64.pkg.tar.zst"))
-                raise subprocess.CalledProcessError(1, cmd)
+        def pacman(cmd, *, check):
+            self.assertTrue(check)
+            self.assertEqual(cmd[:4], ["sudo", "pacman", "-U", "--needed"])
+            self.assertEqual([Path(x).read_bytes() for x in cmd[4:]], [data, data])
+            raise subprocess.CalledProcessError(1, cmd)
 
+        self.network.side_effect = [io.BytesIO(data), io.BytesIO(data)]
+        self.run.side_effect = pacman
+        with self.assertRaises(subprocess.CalledProcessError):
+            artcraft.install_releases(releases)
+        self.assertFalse(Path(self.run.call_args.args[0][-1]).parent.exists())
+        for call, repo, package in zip(self.network.call_args_list[-2:], ("craft-launcher", "gridcraft"), releases):
+            self.assertEqual(call.args[0], f"https://github.com/storytold/{repo}/releases/download/v1.0/{package.filename}")
+
+    def test_default_detects_each_existing_install_including_appimages(self):
+        entries = [folder / "applications" / (app + ".desktop")
+                   for folder, app in zip((self.system, self.local, self.system), SUITE)]
+        for arch in ("x86_64", "aarch64"):
+            for mask in range(8):
+                for i, path in enumerate(entries):
+                    if mask & (1 << i):
+                        path.write_text(ENTRY)
+                    else:
+                        path.unlink(missing_ok=True)
+                with self.subTest(arch=arch, mask=mask), patch("artcraft.platform.machine", return_value=arch):
+                    releases = artcraft.select([])
+                    names = ["artcraft-launcher"] + [n.lower() for i, n in enumerate(artcraft.OFFICE)
+                                                     if not mask & (1 << i)]
+                    self.assertEqual([r.slug for r in releases], names)
+                    for item in releases:
+                        self.assertEqual(item.arch, arch)
+                        self.assertRegex(item.digest, r"^[0-9a-f]{64}$")
+                        self.assertGreater(item.size, 0)
+        self.network.assert_not_called()
+
+    def test_existing_app_without_desktop_file_is_not_replaced(self):
+        (self.system / "applications" / artcraft.APP).write_text(ENTRY)
+        self.which.side_effect = lambda name: "/opt/gridcraft" if name == "gridcraft" else None
+        with self.assertRaisesRegex(RuntimeError, "GridCraft"):
+            artcraft.select([])
+        self.assertEqual(artcraft.select([], apps=False), [])
+        self.run.assert_not_called()
+        self.network.assert_not_called()
+
+    def test_independent_converters_and_post_install_check(self):
+        with patch("artcraft.executable", side_effect=lambda tool: tool != "gridcraft-cli"):
+            self.assertEqual(artcraft.preview_requirements("WordCraft"), [])
+            self.assertEqual(artcraft.preview_requirements("GridCraft"), ["gridcraft-cli"])
+            self.assertEqual(artcraft.preview_requirements("DeckCraft"), [])
+            data = b"gridcraft"
+            release = artcraft.Release("gridcraft", "1", "aarch64", len(data), hashlib.sha256(data).hexdigest())
+            (self.system / "applications/ai.storyteller.gridcraft.desktop").write_text(ENTRY)
             self.network.return_value = io.BytesIO(data)
-            self.run.side_effect = pacman
-            with self.assertRaises(subprocess.CalledProcessError):
-                artcraft.install_release("x86_64")
-            self.assertFalse(Path(self.run.call_args.args[0][-1]).parent.exists())
+            with self.assertRaisesRegex(RuntimeError, "conversor de gridcraft"):
+                artcraft.install_releases([release])
+        self.assertFalse(Path(self.run.call_args.args[0][-1]).exists())
 
     def test_only_launcher_is_pinned_even_with_all_apps(self):
         apps = self.system / "applications"

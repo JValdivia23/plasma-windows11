@@ -19,7 +19,7 @@ import themes
 import touchpad
 import tray
 import xremap
-from backups import (ACTIVE, AGENT, CONFIGS, HOME, SEARCH_UI, STATE, WORD_PREVIEW, capture, favorites,
+from backups import (ACTIVE, AGENT, CONFIGS, HOME, OFFICE_PREVIEW, SEARCH_UI, STATE, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,8 +168,8 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
         data[store.ICON] = (ASSETS / "store.svg").read_bytes()
     if options.get("artcraft_search"):
         data.update(artcraft.search_files(HOME))
-    if options.get("word_preview"):
-        data[WORD_PREVIEW] = (DESKTOP / "wordcraft.js").read_bytes()
+    if options.get("office_preview"):
+        data[OFFICE_PREVIEW] = (DESKTOP / "office.js").read_bytes()
     if options.get("xremap"):
         data.update(xremap.user_files(options["xremap"]))
     service = FILE_MANAGER_SERVICE
@@ -413,11 +413,10 @@ def verify(active):
     if active.get("file_preview"):
         verify_preview()
         print("Nautilus: Espacio · vista previa con Sushi; Ctrl+Espacio · alternar selección")
-    if active.get("word_preview"):
-        if all(os.access("/usr/bin/" + app, os.X_OK) for app in ("wordcraft-cli", "bwrap", "prlimit")):
-            print("Vista previa de Word: complemento de Sushi y conversor de WordCraft disponibles")
-        else:
-            print("Vista previa de Word opcional: requiere wordcraft-cli, bwrap y prlimit.")
+    if active.get("office_preview"):
+        for name in artcraft.OFFICE:
+            missing = artcraft.preview_requirements(name)
+            print(f"Vista previa · {name}:", "requiere " + ", ".join(missing) if missing else "disponible")
     require(kget("kdeglobals", "KDE", "SingleClick") == "false", "Falta la apertura con doble clic.")
     require(all(k in active for k in ("wallpaper", "bloom", "splash", "guard_splash")),
             "Perfil anterior a los temas globales. Actualízalo con ./install.sh --profile " + active["profile"])
@@ -629,6 +628,12 @@ def install(args):
     keys = Shortcuts()
     keys.conflicts()
     previous = read_json(ACTIVE) if ACTIVE.exists() else {}
+    require(args.artcraft_launcher or not args.artcraft_apps,
+            "No combines --artcraft-apps con --no-artcraft-launcher.")
+    apps = args.artcraft_apps
+    if apps is None:
+        apps = previous.get("artcraft_apps", True) if previous.get("artcraft_launcher") else True
+    apps = args.artcraft_launcher and apps
     old_remap = previous.get("xremap")
     remap = xremap.select(args.xremap, old_remap, keys)
     if remap:
@@ -643,7 +648,7 @@ def install(args):
     mode = theme_mode()
     options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper, "xremap": remap,
                "artcraft_launcher": args.artcraft_launcher, "artcraft_search": args.artcraft_launcher,
-               "natural_scroll": True, "file_preview": True, "word_preview": True,
+               "artcraft_apps": apps, "natural_scroll": True, "file_preview": True, "office_preview": True,
                "compact_tray": previous.get("compact_tray", True),
                "battery": previous.get("battery") or battery.initial_mode(shell),
                "bloom": wallpaper == "bloom" or previous.get("bloom", False),
@@ -653,25 +658,27 @@ def install(args):
     if remap and not shutil.which("setfacl"):
         missing.append("acl")
     options["shelly"] = store.select(args.shelly, APPS, missing)
-    release = artcraft.select(missing) if args.artcraft_launcher else None
+    downloads = artcraft.select(missing, apps=apps) if args.artcraft_launcher else []
+    if apps:
+        missing.extend(pkg for tool, pkg in artcraft.SANDBOX.items() if not artcraft.executable(tool))
     print(f"Perfil {args.profile}: {cfg['panelHeight']} px; Inicio:",
           "Kickoff" if args.native else "Windows Modern", flush=True)
     print(f"Temas globales: Windows 11 Light y Dark · selección: {mode} · fondo: {wallpaper}")
     print("Archivos: Nautilus · vista previa con Sushi · selección múltiple con Ctrl y Mayús")
-    print("Documentos .docx y .doc: vista previa si ya tienes WordCraft con su conversor")
+    print("Vista previa de Word, Excel y PowerPoint con los conversores de ArtCraft disponibles")
     print("Tienda:", "Shelly · Inicio y barra de tareas" if options["shelly"] else
           "sin integración de Shelly · Discover en Inicio si está disponible")
     if args.artcraft_launcher:
         print("ArtCraft Launcher · Inicio y sugerencias al buscar Word, Excel o PowerPoint")
-    if release:
-        print(f"ArtCraft Launcher {artcraft.VERSION} ({release}) · paquete oficial de GitHub "
-              "· verificación SHA-256 antes de pacman -U", flush=True)
+        print("Aplicaciones:", ", ".join(artcraft.OFFICE) if apps else "solo el gestor")
+    for item in downloads:
+        print(f"Descarga oficial · {item.filename} · {item.size / 1e6:.1f} MB · verificación SHA-256")
     if options["battery"]:
         print("Batería:", options["battery"])
     print("Bandeja:", "compacta" if options["compact_tray"] else "KDE original")
     if missing:
         print("Paquetes necesarios:", ", ".join(missing))
-    if missing or release or need_remap:
+    if missing or downloads or need_remap:
         if args.dry_run:
             return
         require(args.install_deps, "Usa --install-deps para instalar los paquetes necesarios.")
@@ -680,8 +687,8 @@ def install(args):
             if "sushi" in missing:
                 dbus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.ReloadConfig")
                 print("Si Nautilus ya estaba abierto, vuelve a abrirlo al terminar las transferencias.")
-        if release:
-            artcraft.install_release(release)
+        if downloads:
+            artcraft.install_releases(downloads)
         if need_remap:
             xremap.install_dependency(remap)
     if args.artcraft_launcher:
@@ -719,28 +726,32 @@ def install(args):
     updates = {}
     if (not args.reapply and previous.get("complete") and changes.keys() <= xremap.FILES and not groups
             and all(previous.get(k) == v for k, v in options.items()
-                    if k not in ("revision", "artcraft_search", "compact_tray", "file_preview", "word_preview", "xremap"))):
+                    if k not in ("revision", "artcraft_search", "artcraft_apps", "compact_tray",
+                                 "file_preview", "office_preview", "xremap"))):
         updates.update(changes)
         for name, raw in data.items():
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
                 updates[name] = raw
         # A dependency-only update needs no additional restore point.
-        if (not updates and "file_preview" not in previous and data.keys() <= set(previous["managed"])
+        if (not updates and ("file_preview" not in previous or previous.get("artcraft_apps") != apps)
+                and data.keys() <= set(previous["managed"])
                 and all(previous.get(k) == options[k] for k in ("compact_tray", "artcraft_search"))):
             active = dict(previous, **options)
             verify(active)
             save_json(ACTIVE, active)
-            print("Vista previa de Nautilus activada.")
+            print("Preferencias de instalación actualizadas.")
             return
     if updates and all(tray.owns(n) for n in updates) and previous.get("artcraft_search") == options["artcraft_search"]:
-        apply_tray(dict(previous, file_preview=True, word_preview=True), options["compact_tray"], data)
+        apply_tray(dict(previous, file_preview=True, office_preview=True, artcraft_apps=apps),
+                   options["compact_tray"], data)
         return
-    if (updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {WORD_PREVIEW} | xremap.FILES
+    if (updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {OFFICE_PREVIEW} | xremap.FILES
             and previous.get("compact_tray") == options["compact_tray"]):
         snapshot = capture(updates)
         active = dict(previous, **options, latest=snapshot, complete=False,
                       managed=sorted((set(previous["managed"]) | updates.keys()) - changes.keys()))
+        active.pop("word_preview", None)
         stage_install(previous, active)
         for name, raw in updates.items():
             if name in xremap.FILES and not old_remap:
@@ -751,8 +762,8 @@ def install(args):
                 write(safe_path(name), raw, 0o644)
         if old_remap and updates.keys() & xremap.FILES:
             xremap.configure(old_remap, remap)
-        if WORD_PREVIEW in updates:
-            print("Sushi cargará el complemento de WordCraft al volver a iniciarse.")
+        if OFFICE_PREVIEW in updates:
+            print("Sushi cargará el visor de ArtCraft al volver a iniciarse.")
         if artcraft.SEARCH_FILES.intersection(updates):
             refresh_search()
         if artcraft.RUNNER in updates or (SEARCH_UI.intersection(updates) and not args.native):
@@ -819,7 +830,11 @@ def main():
     add.add_argument("--shelly", action=argparse.BooleanOptionalAction,
                      help="Integrar Shelly como tienda (por defecto, si está instalado o en pacman)")
     add.add_argument("--artcraft-launcher", action=argparse.BooleanOptionalAction, default=True,
-                     help="Instalar y anclar solo ArtCraft Launcher y sugerir aplicaciones en la búsqueda.")
+                     help="Instalar y anclar ArtCraft Launcher (predeterminado). "
+                          "Usa --no-artcraft-launcher para omitir también sus aplicaciones.")
+    add.add_argument("--artcraft-apps", action=argparse.BooleanOptionalAction,
+                     help="Instalar WordCraft, GridCraft y DeckCraft (predeterminado). "
+                          "Usa --no-artcraft-apps para instalar solo el gestor. Conserva la elección.")
     add.add_argument("--wallpaper", choices=themes.WALLPAPERS,
                      help="Fondo adaptable: sky (incluido) o bloom (descarga verificada). Conserva la elección previa.")
     add.add_argument("--bloom-dir", type=Path, help="Leer light.jpg y dark.jpg verificados de una carpeta local")

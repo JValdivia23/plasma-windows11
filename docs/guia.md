@@ -70,7 +70,13 @@ Si se reinicia el servicio de teclado durante la sesión, se vuelve a crear el d
 
 Abre **Archivos** (*Files*) con `Win+E`. Selecciona un archivo y pulsa `Espacio` para verlo con [GNOME Sushi](https://gitlab.gnome.org/GNOME/sushi). Usa `←` y `→` en la cuadrícula o `↑` y `↓` en la lista para pasar a otro archivo. `Espacio` o `Esc` cierran la vista previa. Si hay varios archivos seleccionados, se muestra el primero. Al escribir un nombre o una ruta, la barra espaciadora escribe un espacio.
 
-**Documentos de Word.** Con el paquete nativo de [WordCraft](https://github.com/storytold/wordcraft) puedes previsualizar `.docx` y `.doc` locales. Usa los botones del contador de páginas o desplázate para leer el documento. El botón de apertura del visor y el doble clic en Archivos abren el original con el editor predeterminado. La vista previa muestra la última versión guardada.
+**Word, Excel y PowerPoint.** La vista previa muestra la última versión guardada del archivo local. Usa los botones del contador o desplázate para cambiar de página. El botón de apertura del visor y el doble clic en Archivos usan la aplicación predeterminada del original. Si falta una asociación, elige el editor en **Abrir con**.
+
+| Archivos | Conversor | Qué se muestra |
+|---|---|---|
+| `.docx`, `.doc` | `wordcraft-cli` | Páginas del documento. |
+| `.xlsx`, `.xls` | `gridcraft-cli` | Hojas visibles del libro en orden de impresión. Una hoja puede ocupar varias páginas. |
+| `.pptx`, `.ppt` | `deckcraft-cli` | Una página estática por diapositiva. |
 
 | En la lista o cuadrícula | Acción |
 |---|---|
@@ -87,11 +93,11 @@ Abre **Archivos** (*Files*) con `Win+E`. Selecciona un archivo y pulsa `Espacio`
 
 Los tres perfiles incluyen `sushi` con `--install-deps`. Si ya usas Nautilus, puedes añadir solo el visor con `sudo pacman -S --needed sushi`. Si Archivos estaba abierto y `Espacio` no responde, espera a que terminen las transferencias y vuelve a abrir la aplicación. El perfil deja los atajos de selección en manos de Nautilus y GTK. `./verify.sh` comprueba la interfaz de Sushi sin abrir documentos y avisa si KDE tiene reservado alguno de los atajos comprobados.
 
-El perfil añade `~/.local/share/sushi/plugins-1/plasma-w11-wordcraft.js`. Cuando arranca Sushi, el complemento comprueba que estén disponibles `wordcraft-cli`, `bwrap` y `prlimit` en `/usr/bin`. Si faltan, Sushi conserva sus visores habituales. Puedes instalar WordCraft después desde ArtCraft Launcher. Si acabas de instalarlo o actualizar el complemento, cierra la vista previa y espera unos 15 segundos para que Sushi vuelva a cargar los visores.
+El complemento de Sushi conserva la ruta `~/.local/share/sushi/plugins-1/plasma-w11-wordcraft.js` para poder actualizar y restaurar el visor anterior. Al arrancar comprueba `bwrap`, `prlimit` y cada conversor en `/usr/bin`. Si falta uno, Sushi conserva sus visores habituales para los formatos afectados. `./verify.sh` indica qué conversores están disponibles. Si acabas de instalar uno o de actualizar el complemento, cierra la vista previa y espera unos 15 segundos para que Sushi vuelva a cargar los visores.
 
-El conversor de WordCraft se ejecuta sin red, con acceso de solo lectura al documento. Sushi muestra un PDF temporal y lo libera al cerrar o cambiar de archivo. La conversión tiene un límite de 15 segundos. Un documento protegido, dañado o muy grande podría no mostrarse. Las fuentes disponibles y los elementos complejos pueden afectar al diseño. La vista previa de Word funciona sin LibreOffice.
+Cada conversor se ejecuta en Bubblewrap, sin red y con acceso de solo lectura al documento. Sushi muestra un PDF temporal sin nombre y lo libera al cerrar o cambiar de archivo. La conversión tiene un límite de 15 segundos. Un archivo protegido, dañado o muy grande podría no mostrarse. Las fuentes disponibles y los elementos complejos pueden afectar al diseño. En `.xls` pueden faltar gráficos y parte del formato. Estos seis formatos funcionan sin LibreOffice.
 
-Se probaron texto, PDF, imágenes PNG y documentos de Word de dos páginas con Nautilus 51.2, Sushi 51.3 y WordCraft 0.22.0 en Wayland. La compatibilidad con otros formatos depende de los códecs y visores disponibles. El perfil deja a tu elección la instalación de LibreOffice para OpenDocument y WebKitGTK para HTML.
+Se probaron texto, PDF, imágenes PNG y los seis formatos de oficina con Nautilus 51.2, Sushi 51.3 y los paquetes de ArtCraft indicados más abajo. Las pruebas incluyeron un libro con dos hojas visibles y una oculta y presentaciones de ocho diapositivas. La compatibilidad con otros formatos depende de los códecs y visores disponibles.
 
 ### Bandeja compacta
 
@@ -124,7 +130,18 @@ Shelly sustituye a Discover en los favoritos del perfil. CachyOS Package Install
 
 ### ArtCraft y aplicaciones de oficina
 
-Los tres perfiles anclan **ArtCraft Launcher** en la primera fila de Inicio. Es el único paquete de la suite que solicita el instalador. La búsqueda predictiva funciona en **Inicio → Todo** (*All*) y en **KRunner** (`Win+S`). Puedes dejar de escribir en cuanto aparezca la aplicación:
+Los tres perfiles incluyen **ArtCraft Launcher**, **WordCraft**, **GridCraft** y **DeckCraft**. Solo el gestor se ancla en la primera fila de Inicio. Úsalo para consultar el catálogo y gestionar aplicaciones y actualizaciones. El instalador del perfil comprueba cada aplicación por separado y respeta las instalaciones existentes, incluidos los accesos locales de ArtCraft.
+
+| Opción de `./install.sh` | Resultado |
+|---|---|
+| Sin opciones de ArtCraft | Instala el gestor y los tres editores que falten. También se aplica al actualizar perfiles anteriores a esta opción. |
+| `--no-artcraft-apps` | Instala solo el gestor. Conserva esta elección al repetir la instalación. |
+| `--artcraft-apps` | Vuelve a solicitar los tres editores tras una instalación mínima. |
+| `--no-artcraft-launcher` | Omite toda la suite y retira las sugerencias y el anclaje creado por el perfil. |
+
+Usa la opción elegida con `--dry-run` y con `--install-deps`. Ninguna de estas opciones desinstala aplicaciones. Si quieres mantener solo algunos editores, usa `--no-artcraft-apps` y elige los que falten en el gestor.
+
+Busca el editor en **Inicio → Todo** (*All*) o en **KRunner** (`Win+S`). Si falta, la búsqueda predictiva ofrece abrir el catálogo:
 
 | Busca | Si falta la aplicación | Icono | Uso |
 |---|---|---|---|
@@ -134,7 +151,7 @@ Los tres perfiles anclan **ArtCraft Launcher** en la primera fila de Inicio. Es 
 
 Las sugerencias empiezan con tres letras. Con `pow`, `powe` y `power`, los controles de energía conservan la prioridad. Al escribir `powerp` o `power p`, Inicio da prioridad a DeckCraft, incluso si te detienes en `powerpoin`. Los resultados del centro de software, como LibreOffice, siguen disponibles. KRunner conserva el orden de sus complementos favoritos.
 
-Selecciona la sugerencia para abrir **ArtCraft Launcher**. En el catálogo, pulsa `Ctrl+K`, busca el nombre que indica el resultado y pulsa **Install** si quieres instalarla. El gestor 0.21.1 abre el catálogo general. Buscar o seleccionar un resultado no instala nada. La siguiente búsqueda comprueba cada aplicación por separado: si ya está instalada desaparece su sugerencia y, si la quitas, vuelve a aparecer.
+Selecciona la sugerencia para abrir **ArtCraft Launcher**. En el catálogo, pulsa `Ctrl+K`, busca el nombre que indica el resultado y pulsa **Install** si quieres instalarla. Buscar o seleccionar un resultado no instala nada. Si la aplicación ya está instalada desaparece su sugerencia y, si la quitas, vuelve a aparecer.
 
 El complemento de KRunner se activa bajo demanda al escribir el comienzo de uno de los tres nombres, también con `Microsoft` delante o `Power Point` separado. Las sugerencias desaparecen si continúas con otra palabra, una frase o un archivo como `excel.xlsx`. Comprueba los accesos de usuario y de sistema en las rutas XDG locales, sin consultar la red. Se cierra tras 20 segundos de inactividad. El filtro **Aplicaciones** de Inicio se reserva para aplicaciones instaladas.
 
@@ -142,9 +159,9 @@ Los iconos aparecen en Inicio y en la barra al abrir o anclar cada aplicación. 
 
 Los paquetes nativos de Arch incluyen `Word`, `Excel` y `PowerPoint` como términos de búsqueda para KDE. Inicio de Windows Modern también reconoce los nombres parciales en los accesos locales de AppImage creados por ArtCraft. Con AppImage en Kickoff o KRunner, usa el nombre de la aplicación si faltan las palabras clave.
 
-El instalador reutiliza el acceso `ai.storyteller.artcraft-launcher.desktop` cuando está disponible. Si falta, busca el gestor en los repositorios configurados. En su ausencia, `--install-deps` descarga el [paquete oficial de ArtCraft Launcher 0.21.1](https://github.com/storytold/craft-launcher/releases/tag/v0.21.1) para `x86_64` o `aarch64` (unos 18 MB), comprueba el tamaño y SHA-256 fijados en `src/artcraft.py` y solicita confirmación con `sudo pacman -U --needed`. Se respeta la política de firmas de `pacman`. El paquete local se actualiza por separado; el perfil no añade repositorios ni sustituye un gestor existente.
+**Paquetes y descargas.** Si falta el gestor, se busca primero en los repositorios configurados. Para las aplicaciones que falten y, en su caso, el gestor, `--install-deps` descarga los paquetes oficiales para `x86_64` o `aarch64`: [ArtCraft Launcher 0.21.2](https://github.com/storytold/craft-launcher/releases/tag/v0.21.2), [WordCraft 0.22.0](https://github.com/storytold/wordcraft/releases/tag/v0.22.0), [GridCraft 0.20.0](https://github.com/storytold/gridcraft/releases/tag/v0.20.0) y [DeckCraft 0.20.0](https://github.com/storytold/deckcraft/releases/tag/v0.20.0). Los cuatro juntos suman unos 271 MB en `x86_64` o 263 MB en `aarch64`.
 
-Para omitir la instalación del gestor o retirar su anclaje y las sugerencias del perfil, añade `--no-artcraft-launcher` al comando de instalación. Se respetan los anclajes previos del usuario. Los iconos forman parte del tema incluso si prefieres instalar las aplicaciones por tu cuenta.
+El instalador comprueba el tamaño y el SHA-256 de cada descarga con los valores de `src/artcraft.py`. Solo entonces pide confirmación para el lote mediante `sudo pacman -U --needed`. Se respeta la política de firmas de `pacman`. El perfil no añade repositorios ni fuerza cambios de versión. Si detecta ejecutables sin un acceso válido, se detiene para que puedas revisar la instalación.
 
 ### Energía y batería
 
@@ -182,7 +199,7 @@ cd ~/Projects/plasma-windows11
 ./verify.sh
 ```
 
-`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, `sushi`, ArtCraft Launcher y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados y la descarga verificada de ArtCraft Launcher si falta en ellos. Con `--xremap` se añaden las [dependencias del teclado](#copiar-y-pegar-con-xremap). El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
+`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, `sushi`, la [suite ArtCraft](#artcraft-y-aplicaciones-de-oficina), `bubblewrap` y `util-linux` para sus vistas previas y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados. Con `--xremap` se añaden las [dependencias del teclado](#copiar-y-pegar-con-xremap). El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
 
 **Fondos.** En una instalación nueva sin `--wallpaper`, se usa `sky`, incluido en el proyecto. `--wallpaper bloom` añade el par original de 3840 × 2400 de Microsoft para uso local. La primera vez descarga unos 3 MB de la revisión indicada en [la referencia](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern). Para instalar sin conexión, añade `--bloom-dir /ruta/a/carpeta` con esas mismas imágenes como `light.jpg` y `dark.jpg`. Se validan por SHA-256 antes de modificar el escritorio. Si ya están instaladas se reutilizan. Las vistas previas se generan localmente a partir del fondo y los iconos, sin capturar el escritorio.
 
@@ -218,7 +235,7 @@ Cada aplicación del instalador guarda los archivos de usuario afectados, su est
    ./uninstall.sh
    ```
 
-   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de bandeja, batería, desplazamiento, vista previa de Word o búsqueda de ArtCraft conservan los favoritos globales. La restauración de la bandeja recupera el archivo completo de distribución de Plasma; para cambiar solo la vista en la sesión abierta, usa `./tray.sh --stock`. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
+   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de bandeja, batería, desplazamiento, vista previa de oficina o búsqueda de ArtCraft conservan los favoritos globales. La restauración de la bandeja recupera el archivo completo de distribución de Plasma; para cambiar solo la vista en la sesión abierta, usa `./tray.sh --stock`. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
 4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
 
 Si cambia la elección de xremap, la restauración solicita `sudo` para retirar o reactivar el servicio de teclado. Una actualización exclusiva de xremap conserva los favoritos. Al desactivar la función o desinstalar el perfil, se retiran las unidades y las reglas del perfil. El ejecutable queda disponible para restaurar una copia sin descargarlo otra vez.
@@ -237,13 +254,13 @@ Las pruebas de Python usan archivos y una base de datos temporales. Incluyen cla
 
 Las pruebas de xremap cubren las reglas por aplicación, los conflictos con atajos globales, la integridad de la descarga, los errores de arranque y la restauración con servicios simulados. Con la función activada, `./verify.sh` comprueba además el ejecutable, las reglas, las unidades, el socket y la carga del script de KWin. La prueba física de estos atajos en Plasma está pendiente.
 
-Con Sushi 51 en la sesión gráfica, `gjs -m tests/wordcraft.js` prueba el complemento sin abrir ventanas. Si encuentra el conversor, genera un DOCX de muestra, comprueba que el visor PDF de Sushi recibe las páginas y elimina la muestra. También admite rutas a documentos de prueba como argumentos. El complemento usa la API de extensiones 1 y el módulo PDF interno de Sushi 51: repite la prueba al actualizar Sushi. Si falta WordCraft, comprueba que el complemento deje libres los formatos de Word.
+Con Sushi 51 en la sesión gráfica, `gjs -m tests/office.js` prueba el complemento sin abrir ventanas. Genera un DOCX, un XLSX y un PPTX según los conversores disponibles, comprueba las páginas y la integridad de los originales, y elimina las muestras. También admite rutas a documentos de prueba como argumentos. Comprueba el rechazo de ubicaciones remotas y que los formatos sin conversor queden libres. El complemento usa la API de extensiones 1 y el módulo PDF interno de Sushi 51: repite la prueba al actualizar Sushi.
 
 En la Surface Go 3 se comprobó el desplazamiento natural del Type Cover antes y después de recargar la configuración de KWin y libinput. Las pruebas con KConfig aislado cubren la reconexión, la distinción entre ratón y panel táctil y la restauración de ajustes por dispositivo.
 
 Las pruebas de la Tienda cubren la detección de Shelly, las búsquedas, el icono, los anclajes, las acciones del lanzador y la reversión con preferencias modificadas. En la Surface se abrió `shelly 3.4.3-1` con `Win+3` y se comprobó la búsqueda «tienda» en inglés.
 
-Las pruebas de ArtCraft cubren la detección, la integridad del paquete, el anclaje del gestor y la restauración. Incluyen las ocho combinaciones de aplicaciones instaladas, la activación por D-Bus con un gestor simulado y los títulos de categorías al cambiar de búsqueda. En sesiones aisladas se comprobaron los resultados de Milou en inglés y español, las ventanas Wayland de ArtCraft Launcher 0.21.1, WordCraft 0.21.0, GridCraft 0.20.0 y DeckCraft 0.20.0, y la resolución de iconos con el gestor de tareas de Plasma 6.8.4. En la Surface, Inicio mostró WordCraft ya instalado y las sugerencias para GridCraft y DeckCraft. También se comprobó `Excel` en KRunner.
+Las pruebas de ArtCraft cubren las instalaciones completa y mínima, la integridad del lote, el anclaje del gestor y la restauración del visor anterior. Incluyen las ocho combinaciones de editores instalados para ambas arquitecturas, la activación por D-Bus con un gestor simulado y los títulos de categorías al cambiar de búsqueda. En sesiones aisladas se comprobaron los resultados de Milou en inglés y español, las ventanas Wayland de las cuatro aplicaciones y la resolución de iconos con el gestor de tareas de Plasma 6.8.4. En la Surface se probó la actualización con el gestor y WordCraft ya instalados.
 
 La prueba de traducciones comprueba las etiquetas y las ayudas de la batería para `es_ES`, `es_MX`, `es_CO`, `es_PE` y `es_AR`. Cuando están disponibles Qt Quick Test y los módulos de Plasma 6.8, Python también abre el componente QML fuera de pantalla con formatos de España y México. Usa `localedef` en una carpeta temporal y datos simulados, sin conectarse a la sesión ni a la batería real.
 

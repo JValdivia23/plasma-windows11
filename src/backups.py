@@ -25,7 +25,8 @@ AGENT = "org.kde.plasma.favorites.applications"
 START_UI = ".local/share/plasma/plasmoids/org.kde.windowsmodern.startmenu/contents/ui"
 SEARCH_PAGE = START_UI + "/pages/SearchPage.qml"
 SEARCH_UI = {SEARCH_PAGE, START_UI + "/code/tools.js"}
-WORD_PREVIEW = ".local/share/sushi/plugins-1/plasma-w11-wordcraft.js"
+# Keep the original plugin path so upgrades and rollback replace only one renderer.
+OFFICE_PREVIEW = ".local/share/sushi/plugins-1/plasma-w11-wordcraft.js"
 CONFIGS = {
     ".config/" + name for name in (
         "kdeglobals", "kwinrc", "kglobalshortcutsrc", "plasmarc", "plasmashellrc",
@@ -175,7 +176,7 @@ def restore_keyboard(current, target, recovery):
 def restore(original, dry_run, snapshot=None):
     root, files, manifest = restore_plan(original, snapshot)
     # These updates leave the user's application favorites alone.
-    partial = all(n in (battery.LAYOUT, touchpad.FILE, WORD_PREVIEW) or battery.owns(n) or tray.owns(n)
+    partial = all(n in (battery.LAYOUT, touchpad.FILE, OFFICE_PREVIEW) or battery.owns(n) or tray.owns(n)
                   or n in SEARCH_UI or n in artcraft.SEARCH_FILES or n in xremap.FILES
                   for n in files)
     count = "1 ruta" if len(files) == 1 else f"{len(files)} rutas"
