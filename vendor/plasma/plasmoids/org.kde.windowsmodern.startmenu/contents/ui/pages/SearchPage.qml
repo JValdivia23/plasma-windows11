@@ -658,7 +658,7 @@ Item {
                         anchors.fill: parent
                         anchors.topMargin: heading.implicitHeight
                         visible: !resultDelegate.categoryCollapsed
-                        enabled: visible && resultDelegate.model.enabled !== false
+                        enabled: resultDelegate.model.enabled !== false
                         Accessible.role: Accessible.ListItem
                         Accessible.name: resultDelegate.model.display || ""
                         Accessible.selected: resultDelegate.isCurrent
