@@ -2,7 +2,8 @@
 from gi.repository import Gio, GLib
 
 META, SHIFT, CTRL, ALT = 0x10000000, 0x02000000, 0x04000000, 0x08000000
-ESC, TAB, UP, DOWN, F4 = 0x01000000, 0x01000001, 0x01000013, 0x01000015, 0x01000033
+ESC, TAB, F4 = 0x01000000, 0x01000001, 0x01000033
+HOME, END, LEFT, UP, RIGHT, DOWN = range(0x01000010, 0x01000016)
 FILES = "org.gnome.Nautilus.desktop"
 SNIP = "plasma-w11-snip.desktop"
 SPECTACLE = "org.kde.spectacle.desktop"
@@ -27,6 +28,16 @@ MOVES = [
     (META | ord("Z"), None, LAYOUTS),
     (ALT | F4, ("kwin", "Window Close"), CLOSE),
 ]
+
+# Local GTK bindings: only query KGlobalAccel. Never grab them system-wide.
+FILE_KEYS = {
+    "Espacio": ord(" "), "Ctrl+Espacio": CTRL | ord(" "), "Ctrl+A": CTRL | ord("A"),
+    "Ctrl+Mayús+A": CTRL | SHIFT | ord("A"), "Ctrl+Mayús+I": CTRL | SHIFT | ord("I"),
+    "Mayús+Inicio": SHIFT | HOME, "Mayús+Fin": SHIFT | END,
+    **{f"{label}+{arrow}": mod | key
+       for label, mod in (("Ctrl", CTRL), ("Mayús", SHIFT), ("Ctrl+Mayús", CTRL | SHIFT))
+       for arrow, key in (("←", LEFT), ("↑", UP), ("→", RIGHT), ("↓", DOWN))},
+}
 
 
 class Shortcuts:
@@ -58,6 +69,13 @@ class Shortcuts:
             unexpected = self.owners(key) - {old, new}
             if unexpected:
                 raise RuntimeError(f"Conflicto: {new} ocuparía un atajo de {unexpected}")
+
+    def check_file_keys(self):
+        for label, key in FILE_KEYS.items():
+            owners = self.owners(key)
+            if owners:
+                actions = ", ".join(f"{app}: {action}" for app, action in sorted(owners))
+                print(f"Aviso: {label} puede no llegar a Nautilus. Revisa el atajo global de {actions}.")
 
     def keys(self, action):
         rows = self.call("shortcutKeys", "(as)", self.actions[action])

@@ -20,6 +20,7 @@ La animación recrea la primera versión para Surface Go 3. La versión actual t
 ## Qué cambia
 
 - **Inicio y barra centrados.** Busca en español o inglés, fija tus aplicaciones y cambia de ventana con la Vista de tareas.
+- **Archivos con vista previa.** Selecciona un archivo y pulsa `Espacio` para verlo con Sushi. Usa las flechas para recorrer la carpeta y `Esc` para volver. [Selección con el ratón y el teclado](docs/guia.md#vista-previa-y-selección-en-archivos).
 - **Bandeja compacta.** Red, volumen y batería quedan junto al reloj. La flecha abre dos secciones: los controles habituales de KDE arriba y Bluetooth, brillo, portapapeles y aplicaciones en segundo plano debajo.
 - **Temas claro y oscuro.** El panel, las ventanas y el fondo siguen el modo de Plasma. Incluye los fondos Sky y permite elegir Bloom durante la instalación.
 - **Energía y batería.** En portátiles compatibles, consulta capacidad, salud, consumo en vatios y autonomía estimada en espera. [Cómo se calculan las lecturas](docs/guia.md#energía-y-batería).
@@ -61,6 +62,10 @@ El perfil conserva el idioma, el teclado y la escala de pantalla. Activa el desp
 |---|---|
 | `Win` y escribir | Buscar en Inicio |
 | `Win+E` | Abrir Archivos con Nautilus |
+| `Espacio` en Archivos | Abrir o cerrar la vista previa del archivo seleccionado |
+| `Ctrl+clic` · `Mayús+clic` | Alternar archivos sueltos · seleccionar un intervalo |
+| `Ctrl+A` · `Mayús+flecha` | Seleccionar todo · ampliar o reducir el intervalo |
+| `Ctrl+flecha` y después `Ctrl+Espacio` | Mover el foco sin perder la selección y marcar o desmarcar ese archivo |
 | `Win+I` | Abrir Preferencias del sistema |
 | `Win+Tab` | Ver las ventanas y los escritorios |
 | `Win+Z` | Elegir cómo distribuir las ventanas |

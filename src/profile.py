@@ -351,6 +351,25 @@ def verify_theme(active, screen):
     return mode, wallpaper
 
 
+def verify_preview():
+    """Check the session service used by Nautilus without opening a file or closing an existing preview."""
+    from gi.repository import Gio, GLib
+    service = "org.gnome.NautilusPreviewer"
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        xml, = bus.call_sync(service, "/org/gnome/NautilusPreviewer",
+                             "org.freedesktop.DBus.Introspectable", "Introspect",
+                             None, GLib.VariantType("(s)"), Gio.DBusCallFlags.NONE, 8000, None).unpack()
+        node = Gio.DBusNodeInfo.new_for_xml(xml)
+    except GLib.Error as error:
+        raise RuntimeError(f"No responde la vista previa de Nautilus. Revisa el paquete sushi: {error}") from error
+    interface = node.lookup_interface(service + "2")
+    show = interface and interface.lookup_method("ShowFile")
+    require(show and [arg.signature for arg in show.in_args] == ["s", "s", "b", "s"]
+            and interface.lookup_method("Close") and interface.lookup_signal("SelectionEvent"),
+            "La interfaz de vista previa de Sushi no es compatible con Nautilus 51.")
+
+
 def verify(active):
     from gi.repository import Gio
     from shortcuts import Shortcuts
@@ -386,6 +405,9 @@ def verify(active):
     manager = Gio.AppInfo.get_default_for_type("inode/directory", False)
     require(manager and manager.get_id() == "org.gnome.Nautilus.desktop",
             "La asociación GIO de carpetas no apunta a Nautilus.")
+    if active.get("file_preview"):
+        verify_preview()
+        print("Nautilus: Espacio · vista previa con Sushi; Ctrl+Espacio · alternar selección")
     require(kget("kdeglobals", "KDE", "SingleClick") == "false", "Falta la apertura con doble clic.")
     require(all(k in active for k in ("wallpaper", "bloom", "splash", "guard_splash")),
             "Perfil anterior a los temas globales. Actualízalo con ./install.sh --profile " + active["profile"])
@@ -404,7 +426,10 @@ def verify(active):
     if active.get("artcraft_search"):
         artcraft.verify_search()
         print("Búsqueda de ArtCraft: Word → WordCraft · Excel → GridCraft · PowerPoint → DeckCraft")
-    Shortcuts().verify()
+    keys = Shortcuts()
+    keys.verify()
+    if active.get("file_preview"):
+        keys.check_file_keys()
     if active.get("battery") or "compact_tray" in active:
         current = battery.tray(shell)
     if active.get("battery"):
@@ -558,18 +583,19 @@ def install(args):
     mode = theme_mode()
     options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper,
                "artcraft_launcher": args.artcraft_launcher, "artcraft_search": args.artcraft_launcher,
-               "natural_scroll": True,
+               "natural_scroll": True, "file_preview": True,
                "compact_tray": previous.get("compact_tray", True),
                "battery": previous.get("battery") or battery.initial_mode(shell),
                "bloom": wallpaper == "bloom" or previous.get("bloom", False),
                **splash_settings(previous)}
-    missing = [pkg for pkg in ("nautilus", "gvfs-smb") if
+    missing = [pkg for pkg in ("nautilus", "gvfs-smb", "sushi") if
                subprocess.run(["pacman", "-Qq", pkg], capture_output=True).returncode != 0]
     options["shelly"] = store.select(args.shelly, APPS, missing)
     release = artcraft.select(missing) if args.artcraft_launcher else None
     print(f"Perfil {args.profile}: {cfg['panelHeight']} px; Inicio:",
           "Kickoff" if args.native else "Windows Modern", flush=True)
     print(f"Temas globales: Windows 11 Light y Dark · selección: {mode} · fondo: {wallpaper}")
+    print("Archivos: Nautilus · vista previa con Sushi · selección múltiple con Ctrl y Mayús")
     print("Tienda:", "Shelly · Inicio y barra de tareas" if options["shelly"] else
           "sin integración de Shelly · Discover en Inicio si está disponible")
     if args.artcraft_launcher:
@@ -588,10 +614,16 @@ def install(args):
         require(args.install_deps, "Usa --install-deps para instalar los paquetes necesarios.")
         if missing:
             subprocess.run(["sudo", "pacman", "-S", "--needed", *missing], check=True)
+            if "sushi" in missing:
+                dbus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.ReloadConfig")
+                print("Si Nautilus ya estaba abierto, vuelve a abrirlo al terminar las transferencias.")
         if release:
             artcraft.install_release(release)
     if args.artcraft_launcher:
         require(artcraft.installed(), "Falta el acceso de ArtCraft Launcher tras instalarlo.")
+    if not args.dry_run and not previous.get("file_preview"):
+        # Check the session bus before making any changes to a working desktop.
+        verify_preview()
     data = payload(options, download=args.wallpaper == "bloom", dry_run=args.dry_run,
                    bloom_dir=args.bloom_dir)
     changes = store_changes(options["shelly"], previous)
@@ -616,17 +648,25 @@ def install(args):
         verify(previous)
         print("Panel táctil actualizado." if groups else "Perfil ya aplicado. Sin cambios.")
         return
-    # Update the tray or search without reapplying the panel, favorites or shortcuts.
+    # Update preview, tray or search without reapplying the panel, favorites or shortcuts.
     updates = {}
     if (not args.reapply and previous.get("complete") and not changes and not groups
             and all(previous.get(k) == v for k, v in options.items()
-                    if k not in ("revision", "artcraft_search", "compact_tray"))):
+                    if k not in ("revision", "artcraft_search", "compact_tray", "file_preview"))):
         for name, raw in data.items():
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
                 updates[name] = raw
+        # Sushi adds no managed files. Keep the last useful restore point.
+        if (not updates and "file_preview" not in previous and data.keys() <= set(previous["managed"])
+                and all(previous.get(k) == options[k] for k in ("compact_tray", "artcraft_search"))):
+            active = dict(previous, **options)
+            verify(active)
+            save_json(ACTIVE, active)
+            print("Vista previa de Nautilus activada.")
+            return
     if updates and all(tray.owns(n) for n in updates) and previous.get("artcraft_search") == options["artcraft_search"]:
-        apply_tray(previous, options["compact_tray"], data)
+        apply_tray(dict(previous, file_preview=True), options["compact_tray"], data)
         return
     if (updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI
             and previous.get("compact_tray") == options["compact_tray"]):

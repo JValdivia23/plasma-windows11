@@ -145,6 +145,7 @@ class StoreTests(unittest.TestCase):
         self.enterContext(patch.object(store, "UI", ui))
         self.enterContext(patch("shortcuts.Shortcuts"))
         self.pending = self.enterContext(patch("profile.touchpad.pending", return_value=[]))
+        self.preview = self.enterContext(patch("profile.verify_preview"))
         self.enterContext(patch("profile.battery.initial_mode", return_value=None))
         self.tray_switch = self.enterContext(patch("profile.tray.switch"))
         self.enterContext(patch("profile.splash_settings", return_value={"splash": "None", "guard_splash": False}))
@@ -160,6 +161,61 @@ class StoreTests(unittest.TestCase):
         args = Namespace(profile="base", native=False, shelly=None, artcraft_launcher=False, dry_run=True, reapply=False,
                          install_deps=False, wallpaper="sky", bloom_dir=None)
         return args, active, ui, proc, panel
+
+    def test_sushi_install_requires_consent_and_a_working_service(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        sudo = ["sudo", "pacman", "-S", "--needed", "sushi"]
+        proc.side_effect = lambda cmd, **kw: subprocess.CompletedProcess(cmd, int(cmd == ["pacman", "-Qq", "sushi"]))
+        for args.profile in ("base", "surface-go3", "huawei-d14"):
+            with self.subTest(profile=args.profile), redirect_stdout(io.StringIO()) as out:
+                profile.install(args)
+                self.assertIn("Paquetes necesarios: sushi", out.getvalue())
+        self.preview.assert_not_called()
+        self.assertFalse(active.exists())
+        args.dry_run = False
+        with self.assertRaisesRegex(RuntimeError, "--install-deps"):
+            profile.install(args)
+        self.assertFalse(any(call.args[0][0] == "sudo" for call in proc.call_args_list))
+        args.install_deps = True
+        self.preview.side_effect = RuntimeError("Sushi")
+        with self.assertRaisesRegex(RuntimeError, "Sushi"):
+            profile.install(args)
+        proc.assert_any_call(sudo, check=True)
+        profile.dbus.assert_called_once_with("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                                            "org.freedesktop.DBus.ReloadConfig")
+        self.assertFalse(active.exists())
+        panel.assert_not_called()
+
+    def test_preview_only_upgrade_keeps_layout_favorites_and_restore_point(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        previous = json.loads(active.read_bytes())
+        self.assertTrue(previous.pop("file_preview"))
+        previous["revision"] = "before"
+        backups.save_json(active, previous)
+        with closing(sqlite3.connect(backups.DATABASE)) as db, db:
+            db.execute("INSERT INTO ResourceLink VALUES (':global',?,?)", (backups.AGENT, "custom"))
+        with patch("profile.capture", side_effect=AssertionError("unexpected backup")), \
+                patch("profile.write", side_effect=AssertionError("desktop changed")):
+            profile.verify.side_effect = RuntimeError("failed check")
+            with self.assertRaisesRegex(RuntimeError, "failed check"):
+                profile.install(args)
+            self.assertEqual(json.loads(active.read_bytes()), previous)
+            profile.verify.side_effect = None
+            profile.install(args)
+            current = json.loads(active.read_bytes())
+            self.assertTrue(current["file_preview"])
+            self.assertEqual(current, dict(previous, file_preview=True, revision=current["revision"]))
+            with patch("profile.save_json", side_effect=AssertionError("not idempotent")):
+                profile.install(args)
+        self.assertIn("custom", backups.favorites())
+        self.assertFalse(any(call.args[0][0] == "sudo" for call in proc.call_args_list))
+        panel.assert_called_once()
+        self.tray_switch.assert_called_once()
+        profile.configure_kwin.assert_called_once()
 
     def test_scroll_repair_leaves_existing_panel_and_pins_alone(self):
         args, active, ui, proc, panel = self.simulated_session()

@@ -1,6 +1,6 @@
 # Guía de Plasma Windows 11
 
-[Portada y vídeo](../README.md) · [Instalar](#instalar) · [Atajos](#uso) · [Bandeja](#bandeja-compacta) · [Energía](#energía-y-batería) · [Volver atrás](#volver-atrás)
+[Portada y vídeo](../README.md) · [Instalar](#instalar) · [Atajos](#uso) · [Archivos](#vista-previa-y-selección-en-archivos) · [Bandeja](#bandeja-compacta) · [Energía](#energía-y-batería) · [Volver atrás](#volver-atrás)
 
 Perfil de escritorio para **CachyOS / Arch, KDE Plasma 6.8 y Wayland**. Se probó con Plasma 6.8.4, Qt 6.12.1 y Nautilus 51.2 en una Surface Go 3 LTE. Usa el panel, las tareas, la bandeja, el reloj y el diálogo de sesión de KDE. Inicio y Vista de tareas se instalan como componentes del usuario.
 
@@ -32,6 +32,27 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 | `Ctrl+Alt+Supr` | Acceso de sesión de KDE si se conservan sus atajos de fábrica. |
 
 `Win` es `Meta` en KDE. Para fijar o quitar aplicaciones, usa el menú contextual de Inicio o de la barra. El extremo derecho de la barra muestra el escritorio. Los atajos nativos de bloqueo, portapapeles, cambio de salida de vídeo y escritorios se conservan.
+
+### Vista previa y selección en Archivos
+
+Abre **Archivos** (*Files*) con `Win+E`. Selecciona un archivo y pulsa `Espacio` para verlo con [GNOME Sushi](https://gitlab.gnome.org/GNOME/sushi). Usa `←` y `→` en la cuadrícula o `↑` y `↓` en la lista para pasar a otro archivo. `Espacio` o `Esc` cierran la vista previa. Si hay varios archivos seleccionados, se muestra el primero. Al escribir un nombre o una ruta, la barra espaciadora escribe un espacio.
+
+| En la lista o cuadrícula | Acción |
+|---|---|
+| `Ctrl+A` | Seleccionar todo, tanto en español como en inglés. |
+| `Ctrl+clic` | Añadir o quitar un archivo sin cambiar el resto de la selección. |
+| `Mayús+clic` o `Mayús+flechas` | Seleccionar un intervalo desde el punto de partida. |
+| `Mayús+Inicio` o `Mayús+Fin` | Extender la selección hasta el primer o último elemento. |
+| `Ctrl+flechas` | Mover el foco entre archivos sin cambiar la selección. |
+| `Ctrl+Espacio` | Marcar o desmarcar el archivo que tiene el foco. |
+| `Ctrl+Mayús+clic` o `Ctrl+Mayús+flechas` | Ampliar un intervalo desde un archivo marcado y conservar los demás grupos. |
+| `Ctrl+Mayús+A` · `Ctrl+Mayús+I` | Quitar la selección · invertirla. |
+
+**Ejemplo:** para seleccionar el primer archivo y el tercero, haz clic en el primero, mantén `Ctrl`, pulsa dos veces `→` en la cuadrícula y luego `Espacio` antes de soltar `Ctrl`. Pulsa `Ctrl+Espacio` de nuevo para quitar solo el tercero.
+
+Los tres perfiles incluyen `sushi` con `--install-deps`. Si ya usas Nautilus, puedes añadir solo el visor con `sudo pacman -S --needed sushi`. Si Archivos estaba abierto y `Espacio` no responde, espera a que terminen las transferencias y vuelve a abrir la aplicación. El perfil deja los atajos de selección en manos de Nautilus y GTK. `./verify.sh` comprueba la interfaz de Sushi sin abrir documentos y avisa si KDE tiene reservado alguno de los atajos comprobados.
+
+Se probaron texto, PDF e imágenes PNG con Nautilus 51.2 y Sushi 51.3 en Wayland. La compatibilidad con otros formatos depende de los códecs y visores disponibles. El perfil deja a tu elección la instalación de LibreOffice para OpenDocument y WebKitGTK para HTML.
 
 ### Bandeja compacta
 
@@ -122,7 +143,7 @@ cd ~/Projects/plasma-windows11
 ./verify.sh
 ```
 
-`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, ArtCraft Launcher y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados y, solo para ArtCraft Launcher si falta en ellos, la descarga verificada descrita arriba. El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
+`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, `sushi`, ArtCraft Launcher y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados y, solo para ArtCraft Launcher si falta en ellos, la descarga verificada descrita arriba. El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
 
 **Fondos.** En una instalación nueva sin `--wallpaper`, se usa `sky`, incluido en el proyecto. `--wallpaper bloom` añade el par original de 3840 × 2400 de Microsoft para uso local. La primera vez descarga unos 3 MB de la revisión indicada en [la referencia](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern). Para instalar sin conexión, añade `--bloom-dir /ruta/a/carpeta` con esas mismas imágenes como `light.jpg` y `dark.jpg`. Se validan por SHA-256 antes de modificar el escritorio. Si ya están instaladas se reutilizan. Las vistas previas se generan localmente a partir del fondo y los iconos, sin capturar el escritorio.
 
@@ -161,7 +182,7 @@ Cada aplicación del instalador guarda los archivos de usuario afectados, su est
    `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de bandeja, batería, desplazamiento o búsqueda de ArtCraft conservan los favoritos globales. La restauración de la bandeja recupera el archivo completo de distribución de Plasma; para cambiar solo la vista en la sesión abierta, usa `./tray.sh --stock`. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
 4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
 
-La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs, Shelly, ArtCraft Launcher y las aplicaciones elegidas en ArtCraft. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
+La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs, Sushi, Shelly, ArtCraft Launcher y las aplicaciones elegidas en ArtCraft. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
 
 ## Pruebas y procedencia
 

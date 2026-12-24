@@ -10,12 +10,14 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from gi.repository import Gio, GLib
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import backups
 import battery
 import shortcuts
 import themes
-from profile import appearance, desktop_entry, settings, splash_settings
+from profile import appearance, desktop_entry, settings, splash_settings, verify_preview
 
 
 class SnapshotTests(unittest.TestCase):
@@ -213,6 +215,30 @@ class ThemeTests(unittest.TestCase):
                     self.assertGreaterEqual((b + .05) / (a + .05), 4.5, key)
 
 
+class PreviewTests(unittest.TestCase):
+    XML = """<node><interface name="org.gnome.NautilusPreviewer2">
+      <method name="ShowFile"><arg type="s"/><arg type="s"/><arg type="b"/><arg type="s"/></method>
+      <method name="Close"/><signal name="SelectionEvent"><arg type="u"/></signal>
+    </interface></node>"""
+
+    def test_probe_only_introspects_and_requires_the_nautilus_protocol(self):
+        with patch.object(Gio, "bus_get_sync") as connect:
+            call = connect.return_value.call_sync
+            call.return_value.unpack.return_value = (self.XML,)
+            verify_preview()
+            call.assert_called_once()
+            self.assertEqual(call.call_args.args[:5], ("org.gnome.NautilusPreviewer", "/org/gnome/NautilusPreviewer",
+                                                       "org.freedesktop.DBus.Introspectable", "Introspect", None))
+            for invalid in ("<node/>", self.XML.replace('type="b"', 'type="s"'),
+                            self.XML.replace("SelectionEvent", "Other"), self.XML.replace("Close", "Other")):
+                call.return_value.unpack.return_value = (invalid,)
+                with self.assertRaisesRegex(RuntimeError, "Sushi"):
+                    verify_preview()
+            call.side_effect = GLib.Error("ServiceUnknown")
+            with self.assertRaisesRegex(RuntimeError, "sushi"):
+                verify_preview()
+
+
 class FakeShortcuts(shortcuts.Shortcuts):
     def __init__(self):
         self.values = {}
@@ -240,6 +266,20 @@ class FakeShortcuts(shortcuts.Shortcuts):
 
 
 class ShortcutTests(unittest.TestCase):
+    def test_file_selection_stays_local_and_reports_global_conflicts(self):
+        bus = FakeShortcuts()
+        self.assertFalse({key for key, _, _ in shortcuts.MOVES} & set(shortcuts.FILE_KEYS.values()))
+        with redirect_stdout(io.StringIO()) as out:
+            bus.check_file_keys()
+            self.assertEqual(out.getvalue(), "")
+            foreign = ("custom", "input")
+            code = shortcuts.CTRL | ord(" ")
+            bus.values[foreign] = {(code, 0, 0, 0)}
+            bus.apply()
+            bus.check_file_keys()
+        self.assertIn("Ctrl+Espacio", out.getvalue())
+        self.assertEqual(bus.owners(code), {foreign})
+
     def test_preserve_alt_tab_and_idempotence(self):
         bus = FakeShortcuts()
         walk = ("kwin", "Walk Through Windows")
