@@ -1,0 +1,10 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: plasma-windows11 1.0\n"
+"Language: es\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"MIME-Version: 1.0\n"
+
+msgid "More controls and apps"
+msgstr "Más controles y aplicaciones"

@@ -146,6 +146,7 @@ class StoreTests(unittest.TestCase):
         self.enterContext(patch("shortcuts.Shortcuts"))
         self.pending = self.enterContext(patch("profile.touchpad.pending", return_value=[]))
         self.enterContext(patch("profile.battery.initial_mode", return_value=None))
+        self.tray_switch = self.enterContext(patch("profile.tray.switch"))
         self.enterContext(patch("profile.splash_settings", return_value={"splash": "None", "guard_splash": False}))
         self.enterContext(patch("profile.theme_mode", return_value="dark"))
         self.enterContext(patch("profile.themes.previews", return_value={"preview.png": b"preview"}))
@@ -182,6 +183,64 @@ class StoreTests(unittest.TestCase):
         root, files, manifest = backups.restore_plan(False)
         self.assertEqual(set(files), {profile.touchpad.FILE})
         self.assertEqual(manifest["previous"], json.loads(before))
+
+    def test_compact_tray_upgrade_and_restore(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        previous = json.loads(active.read_bytes())
+        self.assertTrue(previous.pop("compact_tray"))
+        package = {name for name in previous["managed"] if profile.tray.owns(name)}
+        self.assertIn(".local/share/" + profile.tray.CATALOG, package)
+        for name in package:
+            previous["managed"].remove(name)
+            (self.home / name).unlink()
+        shutil.rmtree(self.home / ".local/share" / profile.tray.FOLDER)
+        previous["revision"] = "before"
+        backups.save_json(active, previous)
+        layout = self.home / profile.battery.LAYOUT
+        backups.write(layout, b"original")
+        self.tray_switch.reset_mock()
+        args.dry_run = True
+        profile.install(args)
+        self.tray_switch.assert_not_called()
+        self.assertEqual(json.loads(active.read_bytes()), previous)
+        args.dry_run = False
+        profile.install(args)
+        profile.install(args)
+        self.tray_switch.assert_called_once_with(profile.shell, True, updating=False)
+        panel.assert_called_once()
+        self.assertEqual(set(backups.restore_plan(False)[1]), package | {profile.battery.LAYOUT})
+        layout.write_bytes(b"new")
+        proc.return_value.returncode = 1
+        with patch("backups.sqlite3.connect", side_effect=AssertionError("favorites changed")), \
+                patch("backups.favorites", return_value=[]):
+            backups.restore(False, False)
+        self.assertEqual(json.loads(active.read_bytes()), previous)
+        self.assertEqual(layout.read_bytes(), b"original")
+        self.assertFalse(any((self.home / name).exists() for name in package))
+
+    def test_stock_tray_persists_and_failed_retry_leaves_profile_usable(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        profile.update_tray(Namespace(stock=True, dry_run=False))
+        previous = json.loads(active.read_bytes())
+        self.assertFalse(previous["compact_tray"])
+        self.tray_switch.reset_mock()
+        profile.install(args)
+        self.tray_switch.assert_not_called()
+        panel.assert_called_once()
+        self.tray_switch.side_effect = RuntimeError("unsupported view")
+        with patch("profile.battery.tray", return_value={"extraItems": [], "entries": {}}):
+            with self.assertRaisesRegex(RuntimeError, "unsupported view"):
+                profile.update_tray(Namespace(stock=False, dry_run=False))
+        current = json.loads(active.read_bytes())
+        self.assertTrue(current["complete"])
+        self.assertFalse(current["compact_tray"])
+        self.assertEqual(backups.restore_plan(False)[2]["previous"], previous)
 
     def test_install_repeat_disable_and_restore(self):
         args, active, ui, proc, panel = self.simulated_session()

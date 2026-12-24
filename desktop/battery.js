@@ -21,6 +21,11 @@
     for (const id of Array.from(tray.configGroups)) {
         tray.currentConfigGroup = ["Applets", id];
         const plugin = tray.readConfig("plugin", "");
+        if (plugin === "org.plasmaw11.tray") {
+            tray.currentConfigGroup = ["Applets", id, "Configuration", "General"];
+            result.entries[plugin] = {ready: tray.readConfig("layoutReady", false) === true};
+            continue;
+        }
         if (plugin !== "org.kde.plasma.battery" && plugin !== "org.plasmaw11.battery") continue;
         tray.currentConfigGroup = ["Applets", id, "Configuration", "General"];
         if (percentageTarget === plugin && tray.readConfig("showPercentage", false) !== true) {

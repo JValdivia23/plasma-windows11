@@ -31,6 +31,21 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 
 `Win` es `Meta` en KDE. Para fijar o quitar aplicaciones, usa el menú contextual de Inicio o de la barra. El extremo derecho de la barra muestra el escritorio. Los atajos nativos de bloqueo, portapapeles, cambio de salida de vídeo y escritorios se conservan.
 
+### Bandeja compacta
+
+De izquierda a derecha: **flecha, red Wi-Fi, volumen, batería, hora y fecha, mostrar escritorio**. Plasma muestra los indicadores disponibles en cada equipo. Los avisos de cámara, micrófono y pantalla compartida de KDE pueden aparecer temporalmente junto a la flecha.
+
+Pulsa la flecha para abrir **Estado y notificaciones** (*Status and Notifications*):
+
+- **Arriba** se mantienen Notificaciones, Método de entrada, Clima, Discos y dispositivos, Configuración de pantalla y KDE Connect cuando están disponibles.
+- **Debajo de la línea**, en **Más controles y aplicaciones** (*More controls and apps*), aparecen Bluetooth, Brillo y color, Portapapeles y los iconos de aplicaciones como ArtCraft Launcher y Cachy-Update. Las aplicaciones nuevas que usen la bandeja aparecen aquí.
+
+Usa un toque o clic para abrir un control, o una pulsación prolongada o clic derecho para ver sus acciones. Puedes usar las flechas, `Intro` y `Esc`. Las dos secciones se desplazan juntas. La lista se adapta a los componentes que estén habilitados.
+
+En un perfil ya instalado, `./tray.sh --dry-run` simula la actualización y `./tray.sh` la aplica en la sesión abierta. `./tray.sh --stock` recupera la distribución original de Plasma y sus preferencias de visibilidad. La elección se mantiene al actualizar el perfil. El indicador ampliado de batería se gestiona por separado.
+
+El componente de usuario `org.plasmaw11.tray` organiza las vistas y reutiliza los controles, menús y colores de la bandeja nativa. Depende de la estructura interna de los paneles horizontales de Plasma 6.8. Si cambia esa estructura y el componente no reconoce las vistas, conserva la distribución de KDE. Comprueba el resultado con `./verify.sh` tras actualizar Plasma.
+
 ### Desplazamiento natural
 
 En los tres perfiles, al deslizar dos dedos por el panel táctil el contenido sigue el movimiento de los dedos. KDE guarda **NaturalScroll** como valor predeterminado de los paneles táctiles y el instalador corrige los dispositivos compatibles que lo tenían desactivado. Usa el tipo de dispositivo que comunica KWin y la identidad estable de cada panel. La rueda del ratón, la pantalla táctil y la velocidad de desplazamiento conservan sus ajustes.
@@ -141,7 +156,7 @@ Cada aplicación del instalador guarda los archivos de usuario afectados, su est
    ./uninstall.sh
    ```
 
-   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de batería, desplazamiento o búsqueda de ArtCraft conservan los favoritos globales. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
+   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de bandeja, batería, desplazamiento o búsqueda de ArtCraft conservan los favoritos globales. La restauración de la bandeja recupera el archivo completo de distribución de Plasma; para cambiar solo la vista en la sesión abierta, usa `./tray.sh --stock`. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
 4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
 
 La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs, Shelly, ArtCraft Launcher y las aplicaciones elegidas en ArtCraft. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
@@ -163,6 +178,8 @@ Las pruebas de la Tienda cubren la detección de Shelly, las búsquedas, el icon
 Las pruebas de ArtCraft cubren la detección, la integridad del paquete, el anclaje del gestor y la restauración. Incluyen las ocho combinaciones de aplicaciones instaladas, la activación por D-Bus con un gestor simulado y los títulos de categorías al cambiar de búsqueda. En sesiones aisladas se comprobaron los resultados de Milou en inglés y español, las ventanas Wayland de ArtCraft Launcher 0.21.1, WordCraft 0.21.0, GridCraft 0.20.0 y DeckCraft 0.20.0, y la resolución de iconos con el gestor de tareas de Plasma 6.8.4. En la Surface, Inicio mostró WordCraft ya instalado y las sugerencias para GridCraft y DeckCraft. También se comprobó `Excel` en KRunner.
 
 La prueba de traducciones comprueba las etiquetas y las ayudas de la batería para `es_ES`, `es_MX`, `es_CO`, `es_PE` y `es_AR`. Cuando están disponibles Qt Quick Test y los módulos de Plasma 6.8, Python también abre el componente QML fuera de pantalla con formatos de España y México. Usa `localedef` en una carpeta temporal y datos simulados, sin conectarse a la sesión ni a la batería real.
+
+Las pruebas de la bandeja comprueban el orden, los cambios de estado, el acceso con teclado, el desplazamiento con muchas aplicaciones, los indicadores de privacidad simulados y la recuperación de las vistas de KDE. Qt Quick Test ejecuta la vista aislada en inglés y español. Para regenerar la traducción: `msgfmt --check-format -o desktop/tray-es.mo desktop/tray-es.po`.
 
 ### Componentes
 

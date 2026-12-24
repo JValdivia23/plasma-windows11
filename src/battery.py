@@ -53,12 +53,12 @@ def check(state, mode):
         raise RuntimeError("La batería de la bandeja no coincide con el perfil. Revisa ./battery.sh.")
 
 
-def notify_install(*, updating=False):
+def notify_install(*, updating=False, plugin=DETAILS):
     # Like KPackage::PackageJob, notify the running tray about the user package.
     from gi.repository import Gio, GLib
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     bus.emit_signal(None, "/KPackage/Plasma/Applet", "org.kde.plasma.kpackage",
-                    "packageUpdated" if updating else "packageInstalled", GLib.Variant("(s)", (DETAILS,)))
+                    "packageUpdated" if updating else "packageInstalled", GLib.Variant("(s)", (plugin,)))
     bus.flush_sync(None)
 
 

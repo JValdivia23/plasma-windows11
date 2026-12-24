@@ -17,6 +17,7 @@ import battery
 import store
 import themes
 import touchpad
+import tray
 from backups import (ACTIVE, AGENT, CONFIGS, HOME, SEARCH_UI, STATE, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
 
@@ -150,6 +151,9 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
     tree(DESKTOP / "close-or-power", "kwin/scripts/" + SCRIPTS[0])
     for name in ("kwin/scripts", "plasma/plasmoids", "locale/es/LC_MESSAGES"):
         tree(VENDOR / name, name)
+    if "compact_tray" in options:
+        tree(DESKTOP / "tray", tray.FOLDER)
+        add(tray.CATALOG, DESKTOP / "tray-es.mo")
     for name in ("power", "snip"):
         add(f"applications/plasma-w11-{name}.desktop", DESKTOP / f"{name}.desktop")
     for app, terms in KEYWORDS.items():
@@ -401,9 +405,14 @@ def verify(active):
         artcraft.verify_search()
         print("Búsqueda de ArtCraft: Word → WordCraft · Excel → GridCraft · PowerPoint → DeckCraft")
     Shortcuts().verify()
+    if active.get("battery") or "compact_tray" in active:
+        current = battery.tray(shell)
     if active.get("battery"):
-        battery.check(battery.tray(shell), active["battery"])
+        battery.check(current, active["battery"])
         print("Batería:", "detalles de energía" if active["battery"] == "extended" else "KDE original")
+    if "compact_tray" in active:
+        tray.check(current, active["compact_tray"])
+        print("Bandeja:", "compacta · red, volumen y batería" if active["compact_tray"] else "KDE original")
     print(f"OK · {active['profile']} · Windows 11 {mode.title()} · {wallpaper.title()} adaptable"
           f" · panel {panel['height']} px · Nautilus · KWin · atajos")
 
@@ -489,6 +498,52 @@ def update_battery(args):
     print("OK · Batería", mode)
 
 
+def apply_tray(previous, compact, data, *, dry_run=False):
+    additions = {name: raw for name, raw in data.items() if tray.owns(name)}
+    validate_files(additions, previous)
+    updates = {n: raw for n, raw in additions.items()
+               if not safe_path(n).is_file() or safe_path(n).read_bytes() != raw}
+    print("Bandeja:", "compacta" if compact else "KDE original", "· Solo se modificará la bandeja.")
+    if dry_run:
+        return
+    if (not updates and previous.get("compact_tray") == compact
+            and tray.ready(battery.tray(shell), compact)):
+        print("Sin cambios.")
+        return
+    snapshot = capture(updates.keys() | {battery.LAYOUT}, layout=shell("dumpCurrentLayoutJS"))
+    active = dict(previous, compact_tray=compact, latest=snapshot, revision=revision(data),
+                  managed=sorted(set(previous["managed"]) | set(additions)), complete=False)
+    save_json(ACTIVE, active)
+    for name, raw in updates.items():
+        write(safe_path(name), raw, 0o644)
+    try:
+        tray.switch(shell, compact, updating=bool(updates) and "compact_tray" in previous)
+    except RuntimeError:
+        # An unsupported tray must not strand an otherwise healthy profile
+        # in an incomplete state. Keep the snapshot and allow a later retry.
+        if compact and tray.ready(battery.tray(shell), False):
+            active["compact_tray"] = False
+            verify(active)
+            save_json(ACTIVE, dict(active, complete=True))
+        raise
+    verify(active)
+    active["complete"] = True
+    save_json(ACTIVE, active)
+
+
+def update_tray(args):
+    check_session()
+    require(ACTIVE.is_file(), "Instala antes el perfil del escritorio.")
+    previous = read_json(ACTIVE)
+    require(previous.get("complete") and "wallpaper" in previous, "Completa primero la instalación del perfil.")
+    if args.stock and "compact_tray" not in previous:
+        print("El perfil ya usa la bandeja original.")
+        return
+    active = dict(previous, compact_tray=not args.stock)
+    data = payload(active, dry_run=args.dry_run)
+    apply_tray(previous, not args.stock, data, dry_run=args.dry_run)
+
+
 def install(args):
     from shortcuts import Shortcuts
     cfg = settings(args.profile)
@@ -504,6 +559,7 @@ def install(args):
     options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper,
                "artcraft_launcher": args.artcraft_launcher, "artcraft_search": args.artcraft_launcher,
                "natural_scroll": True,
+               "compact_tray": previous.get("compact_tray", True),
                "battery": previous.get("battery") or battery.initial_mode(shell),
                "bloom": wallpaper == "bloom" or previous.get("bloom", False),
                **splash_settings(previous)}
@@ -523,6 +579,7 @@ def install(args):
               "· verificación SHA-256 antes de pacman -U", flush=True)
     if options["battery"]:
         print("Batería:", options["battery"])
+    print("Bandeja:", "compacta" if options["compact_tray"] else "KDE original")
     if missing:
         print("Paquetes necesarios:", ", ".join(missing))
     if missing or release:
@@ -559,15 +616,20 @@ def install(args):
         verify(previous)
         print("Panel táctil actualizado." if groups else "Perfil ya aplicado. Sin cambios.")
         return
-    # Add or update search without reapplying the panel, favorites or shortcuts.
+    # Update the tray or search without reapplying the panel, favorites or shortcuts.
     updates = {}
     if (not args.reapply and previous.get("complete") and not changes and not groups
-            and all(previous.get(k) == v for k, v in options.items() if k not in ("revision", "artcraft_search"))):
+            and all(previous.get(k) == v for k, v in options.items()
+                    if k not in ("revision", "artcraft_search", "compact_tray"))):
         for name, raw in data.items():
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
                 updates[name] = raw
-    if updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI:
+    if updates and all(tray.owns(n) for n in updates) and previous.get("artcraft_search") == options["artcraft_search"]:
+        apply_tray(previous, options["compact_tray"], data)
+        return
+    if (updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI
+            and previous.get("compact_tray") == options["compact_tray"]):
         snapshot = capture(updates)
         active = dict(previous, **options, latest=snapshot, complete=False,
                       managed=sorted(set(previous["managed"]) | updates.keys()))
@@ -600,12 +662,13 @@ def install(args):
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("xb") as target:
                 target.write(raw)
-    battery_updated = False
+    battery_updated = tray_updated = False
     for name, raw in data.items():
         path = safe_path(name)
         if not path.exists() or path.read_bytes() != raw:
             write(path, raw, 0o644)
             battery_updated |= battery.owns(name)
+            tray_updated |= tray.owns(name)
     print("Configurando archivos y apariencia…", flush=True)
     if options["guard_splash"]:
         run("systemctl", "--user", "daemon-reload")
@@ -620,6 +683,7 @@ def install(args):
     configure_panel(cfg, args.native, pins, wallpaper)
     if options["battery"]:
         battery.configure(shell, options["battery"], updating=battery_updated)
+    tray.switch(shell, options["compact_tray"], updating=tray_updated and "compact_tray" in previous)
     verify(active)
     active["complete"] = True
     save_json(ACTIVE, active)
@@ -644,6 +708,9 @@ def main():
     power = commands.add_parser("battery", help="Actualizar solo el widget de batería")
     power.add_argument("--stock", action="store_true", help="Usar el indicador original de KDE")
     power.add_argument("--dry-run", action="store_true")
+    area = commands.add_parser("tray", help="Actualizar solo la bandeja del sistema")
+    area.add_argument("--stock", action="store_true", help="Usar la distribución original de KDE")
+    area.add_argument("--dry-run", action="store_true")
     undo = commands.add_parser("restore")
     target = undo.add_mutually_exclusive_group()
     target.add_argument("--original", action="store_true")
@@ -665,6 +732,8 @@ def main():
         install(args)
     elif args.command == "battery":
         update_battery(args)
+    elif args.command == "tray":
+        update_tray(args)
     else:
         verify(read_json(ACTIVE))
 

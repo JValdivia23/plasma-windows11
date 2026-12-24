@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.plasmaw11.tray",
+        "Name": "Compact system tray",
+        "Name[es]": "Bandeja compacta",
+        "Description": "Group the system tray controls and applications under the arrow",
+        "Description[es]": "Agrupa los controles y las aplicaciones de la bandeja bajo la flecha",
+        "Authors": [{"Name": "plasma-windows11"}],
+        "Version": "1.0",
+        "Category": "Windows and Tasks",
+        "EnabledByDefault": false,
+        "FormFactors": ["desktop"],
+        "Icon": "preferences-desktop-notification",
+        "License": "GPL-3.0-or-later"
+    },
+    "X-Plasma-API-Minimum-Version": "6.8",
+    "X-Plasma-NotificationAreaCategory": "SystemServices"
+}

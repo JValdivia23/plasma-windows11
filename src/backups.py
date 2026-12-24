@@ -14,6 +14,7 @@ import artcraft
 import battery
 import store
 import touchpad
+import tray
 
 HOME = Path.home()
 STATE = HOME / ".local/state/plasma-windows11"
@@ -147,7 +148,8 @@ def restore_plan(original, snapshot=None):
 def restore(original, dry_run, snapshot=None):
     root, files, manifest = restore_plan(original, snapshot)
     # Updating just the tray, touchpad or search provider leaves favorites alone.
-    partial = all(n in (battery.LAYOUT, touchpad.FILE) or battery.owns(n) or n in SEARCH_UI or n in artcraft.SEARCH_FILES
+    partial = all(n in (battery.LAYOUT, touchpad.FILE) or battery.owns(n) or tray.owns(n)
+                  or n in SEARCH_UI or n in artcraft.SEARCH_FILES
                   for n in files)
     count = "1 ruta" if len(files) == 1 else f"{len(files)} rutas"
     print(f"Restauración: {root} · {count}" + ("" if partial else " y favoritos globales"))
