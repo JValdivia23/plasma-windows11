@@ -16,6 +16,7 @@ import artcraft
 import battery
 import store
 import themes
+import touchpad
 from backups import (ACTIVE, AGENT, CONFIGS, HOME, STATE, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
 
@@ -380,6 +381,10 @@ def verify(active):
     if cfg["touch"]:
         require(dbus(KWIN, "/VirtualKeyboard", "org.kde.kwin.VirtualKeyboard.available") == "true",
                 "El teclado virtual no está disponible. Comprueba la configuración de entrada.")
+    if active.get("natural_scroll"):
+        require(not touchpad.pending(safe_path(touchpad.FILE)),
+                "Repite la instalación del perfil para recuperar el desplazamiento natural del panel táctil.")
+        print("Panel táctil: desplazamiento natural")
     for name, raw in payload(active).items():
         require(safe_path(name).read_bytes() == raw, f"Ha cambiado {name}. Revisa el archivo antes de reaplicar.")
     Shortcuts().verify()
@@ -484,7 +489,7 @@ def install(args):
     # installer change and must not invalidate an otherwise current installation.
     mode = theme_mode()
     options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper,
-               "artcraft_launcher": args.artcraft_launcher,
+               "artcraft_launcher": args.artcraft_launcher, "natural_scroll": True,
                "battery": previous.get("battery") or battery.initial_mode(shell),
                "bloom": wallpaper == "bloom" or previous.get("bloom", False),
                **splash_settings(previous)}
@@ -520,16 +525,25 @@ def install(args):
                    bloom_dir=args.bloom_dir)
     changes = store_changes(options["shelly"], previous)
     names = validate_files(data, previous) | changes.keys()
+    input_file = safe_path(touchpad.FILE)
+    groups = touchpad.pending(input_file)
+    print("Panel táctil: desplazamiento natural ·", "se activará" if groups else "ya activo")
     options["revision"] = revision(data)
     print(f"{len(data)} archivos de usuario · copia en {STATE}/snapshots")
     if args.dry_run:
         return
-    if (all(previous.get(k) == v for k, v in options.items()) and previous.get("complete")
-            and not args.reapply):
+    unchanged = (all(previous.get(k) == v for k, v in options.items()) and previous.get("complete")
+                 and not args.reapply)
+    if unchanged:
+        if groups:
+            snapshot = capture([], touchpad_groups=groups)
+            previous = dict(previous, latest=snapshot)
+            save_json(ACTIVE, previous)
+            touchpad.configure(input_file, groups)
         verify(previous)
-        print("Perfil ya aplicado. Sin cambios.")
+        print("Panel táctil actualizado." if groups else "Perfil ya aplicado. Sin cambios.")
         return
-    snapshot = capture(names, layout=shell("dumpCurrentLayoutJS"))
+    snapshot = capture(names, layout=shell("dumpCurrentLayoutJS"), touchpad_groups=groups)
     managed = set(data)
     if options["shelly"] and (store.SETTINGS in changes or store.SETTINGS in previous.get("managed", [])):
         managed.add(store.SETTINGS)
@@ -561,6 +575,7 @@ def install(args):
     appearance(mode)
     print("Configurando KWin y atajos…", flush=True)
     configure_kwin(keys)
+    touchpad.configure(input_file, groups)
     print("Configurando favoritos y panel…", flush=True)
     pins = pin_apps(cfg, shelly=options["shelly"], launcher=args.artcraft_launcher, previous=previous)
     configure_panel(cfg, args.native, pins, wallpaper)

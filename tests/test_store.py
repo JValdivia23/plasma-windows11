@@ -144,6 +144,7 @@ class StoreTests(unittest.TestCase):
                                          FILE_MANAGER_SERVICE=service, STATE=state, ACTIVE=active))
         self.enterContext(patch.object(store, "UI", ui))
         self.enterContext(patch("shortcuts.Shortcuts"))
+        self.pending = self.enterContext(patch("profile.touchpad.pending", return_value=[]))
         self.enterContext(patch("profile.battery.initial_mode", return_value=None))
         self.enterContext(patch("profile.splash_settings", return_value={"splash": "None", "guard_splash": False}))
         self.enterContext(patch("profile.theme_mode", return_value="dark"))
@@ -158,6 +159,29 @@ class StoreTests(unittest.TestCase):
         args = Namespace(profile="base", native=False, shelly=None, artcraft_launcher=False, dry_run=True, reapply=False,
                          install_deps=False, wallpaper="sky", bloom_dir=None)
         return args, active, ui, proc, panel
+
+    def test_scroll_repair_leaves_existing_panel_and_pins_alone(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        before = active.read_bytes()
+        pins = backups.favorites()
+        self.pending.return_value = [profile.touchpad.DEFAULT]
+        with patch("profile.touchpad.configure") as update:
+            args.dry_run = True
+            profile.install(args)
+            update.assert_not_called()
+            self.assertEqual(active.read_bytes(), before)
+            args.dry_run = False
+            profile.install(args)
+            update.assert_called_once_with(self.home / profile.touchpad.FILE, self.pending.return_value)
+        panel.assert_called_once()
+        self.assertEqual(backups.favorites(), pins)
+        self.assertTrue(json.loads(active.read_bytes())["natural_scroll"])
+        root, files, manifest = backups.restore_plan(False)
+        self.assertEqual(set(files), {profile.touchpad.FILE})
+        self.assertEqual(manifest["previous"], json.loads(before))
 
     def test_install_repeat_disable_and_restore(self):
         args, active, ui, proc, panel = self.simulated_session()

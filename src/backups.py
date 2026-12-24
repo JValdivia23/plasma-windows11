@@ -12,6 +12,7 @@ import tempfile
 
 import battery
 import store
+import touchpad
 
 HOME = Path.home()
 STATE = HOME / ".local/state/plasma-windows11"
@@ -66,7 +67,9 @@ def favorites():
             "AND initiatingAgent=? ORDER BY targettedResource", (AGENT,))]
 
 
-def capture(names, *, layout=None):
+def capture(names, *, layout=None, touchpad_groups=()):
+    if touchpad_groups:
+        names = set(names) | {touchpad.FILE}
     root = STATE / "snapshots" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     root.mkdir(parents=True, mode=0o700)
     files = {}
@@ -83,8 +86,11 @@ def capture(names, *, layout=None):
         write(root / "layout.js", layout.encode())
     if shutil.which("pacman"):
         write(root / "packages.txt", subprocess.check_output(["pacman", "-Q"]))
-    save_json(root / "manifest.json", {"files": files, "favorites": favorites(),
-                                     "previous": read_json(ACTIVE) if ACTIVE.exists() else None})
+    manifest = {"files": files, "favorites": favorites(),
+                "previous": read_json(ACTIVE) if ACTIVE.exists() else None}
+    if touchpad_groups:
+        manifest["touchpad_groups"] = list(touchpad_groups)
+    save_json(root / "manifest.json", manifest)
     print("Respaldo:", root, flush=True)
     return root.name
 
@@ -112,13 +118,22 @@ def restore_plan(original, snapshot=None):
                 path = safe_path(name)
                 if path.exists() and path.read_bytes() != store.DEFAULTS:
                     continue
-            elif name not in CONFIGS and not name.startswith(".local/share/"):
+            elif name not in CONFIGS and name != touchpad.FILE and not name.startswith(".local/share/"):
                 continue
             safe_path(name)
             saved = root / "home" / name
             if digest and sha256(saved.read_bytes()).hexdigest() != digest:
                 raise RuntimeError(f"Copia incompleta: {name}")
-            files[name] = saved if digest else None
+            if name == touchpad.FILE:
+                # Each group may have been introduced by a different update.
+                copies = files.setdefault(name, {})
+                if not manifest.get("touchpad_groups"):
+                    raise RuntimeError("Faltan los grupos del panel táctil en la copia.")
+                for group in manifest["touchpad_groups"]:
+                    touchpad.validate_group(tuple(group))
+                    copies[tuple(group)] = saved if digest else None
+            else:
+                files[name] = saved if digest else None
         if current == target:
             return root, files, manifest
         active = manifest["previous"]
@@ -127,10 +142,10 @@ def restore_plan(original, snapshot=None):
 
 def restore(original, dry_run, snapshot=None):
     root, files, manifest = restore_plan(original, snapshot)
-    # A tray-only update never edits the application favorites. This also
-    # applies if there are several consecutive battery configuration changes.
-    tray_only = battery.LAYOUT in files and all(n == battery.LAYOUT or battery.owns(n) for n in files)
-    print(f"Restauración: {root} · {len(files)} rutas" + ("" if tray_only else " y favoritos globales"))
+    # Neither the tray nor the touchpad changes favorites, even across multiple updates.
+    partial = all(n in (battery.LAYOUT, touchpad.FILE) or battery.owns(n) for n in files)
+    count = "1 ruta" if len(files) == 1 else f"{len(files)} rutas"
+    print(f"Restauración: {root} · {count}" + ("" if partial else " y favoritos globales"))
     if dry_run:
         return
     for proc in ("plasmashell", "kwin_wayland", "kwin_x11", "kactivitymanage", "kglobalacceld"):
@@ -138,9 +153,9 @@ def restore(original, dry_run, snapshot=None):
                           stdout=subprocess.DEVNULL).returncode == 0:
             raise RuntimeError("Cierra la sesión gráfica y ejecuta la restauración desde una TTY.")
     # Keep a separate recovery copy of everything about to be overwritten.
-    capture(files)
+    capture(files, touchpad_groups=files.get(touchpad.FILE, ()))
     with ExitStack() as stack:
-        if not tray_only:
+        if not partial:
             db = stack.enter_context(closing(sqlite3.connect(DATABASE.as_uri() + "?mode=rw", uri=True)))
             stack.enter_context(db)
             db.execute("BEGIN IMMEDIATE")
@@ -149,7 +164,9 @@ def restore(original, dry_run, snapshot=None):
                            "VALUES (':global', ?, ?)", [(AGENT, item) for item in manifest["favorites"]])
         for name, saved in files.items():
             path = safe_path(name)
-            if saved:
+            if name == touchpad.FILE:
+                touchpad.restore(path, saved)
+            elif saved:
                 write(path, saved.read_bytes(), saved.stat().st_mode & 0o777)
             else:
                 removed = path.exists()

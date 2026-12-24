@@ -30,6 +30,12 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 
 `Win` es `Meta` en KDE. Para fijar o quitar aplicaciones, usa el menú contextual de Inicio o de la barra. El extremo derecho de la barra muestra el escritorio. Los atajos nativos de bloqueo, portapapeles, cambio de salida de vídeo y escritorios se conservan.
 
+### Desplazamiento natural
+
+En los tres perfiles, al deslizar dos dedos por el panel táctil el contenido sigue el movimiento de los dedos. KDE guarda **NaturalScroll** como valor predeterminado de los paneles táctiles y el instalador corrige los dispositivos compatibles que lo tenían desactivado. Usa el tipo de dispositivo que comunica KWin y la identidad estable de cada panel. La rueda del ratón, la pantalla táctil y la velocidad de desplazamiento conservan sus ajustes.
+
+`./verify.sh` comprueba el valor guardado y el que aplica KWin. Si se invierte el sentido, conecta el panel táctil y repite el comando de instalación con el mismo perfil y opciones. Si solo cambió el desplazamiento, se corrige en la sesión abierta y se mantienen el panel de Plasma y los favoritos. En la Surface, el dispositivo se llama **Microsoft Surface Keyboard Touchpad**.
+
 ### Tienda de aplicaciones
 
 Los tres perfiles usan [Shelly](https://www.seafoam-labs.org/shelly-alpm/) como **Tienda** (*Store*) si está instalado o disponible en los repositorios de `pacman`. La bolsa azul de Windows 11 aparece en Inicio y en el tercer anclaje de la barra, después de Nautilus y del navegador. Busca `Shelly`, `Tienda`, `Store` o `Microsoft Store`. El acceso **Centro de software** del menú contextual de Inicio también abre Shelly.
@@ -113,7 +119,7 @@ Para la MateBook, copia el directorio del proyecto y cambia `surface-go3` por `h
 - La primera carga de las categorías de Inicio puede tardar unos segundos. Las ediciones de QML de un componente que ya estaba cargado se ven al volver a entrar en Plasma. La instalación nunca cierra la sesión, apaga ni reinicia el equipo.
 - Las entradas de aplicación locales conservan las acciones del sistema y añaden términos de búsqueda en español e inglés. Solo cambia el nombre de Shelly. Al actualizar esas aplicaciones, ejecuta de nuevo el instalador para incorporar los cambios de sus archivos `.desktop`. Comprueba primero cualquier edición manual.
 - Dolphin continúa disponible. `inode/directory`, el servicio D-Bus `org.freedesktop.FileManager1`, las ubicaciones de Inicio y el primer anclaje apuntan a Nautilus. Las aplicaciones con un explorador integrado o llamadas directas a otro programa pueden abrir sus propios diálogos.
-- Los controles de ventana de GTK/libadwaita y algunas aplicaciones los dibuja la propia aplicación. Se conservan el idioma, las fuentes instaladas, los ajustes de entrada y pantalla, la red, los controladores, el arranque y el inicio de sesión. En la bandeja siguen disponibles los módulos de Plasma.
+- Los controles de ventana de GTK/libadwaita y algunas aplicaciones los dibuja la propia aplicación. Se conservan el idioma, las fuentes instaladas, el teclado, la configuración de pantalla, la red, los controladores, el arranque y el inicio de sesión. En la bandeja siguen disponibles los módulos de Plasma.
 
 ## Volver atrás
 
@@ -128,7 +134,7 @@ Cada aplicación del instalador guarda los archivos de usuario afectados, su est
    ./uninstall.sh
    ```
 
-   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Si se revierten solo actualizaciones de la batería, se recuperan sus archivos y la distribución de Plasma sin modificar los favoritos globales.
+   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de batería o desplazamiento conservan los favoritos globales. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
 4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
 
 La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs, Shelly, ArtCraft Launcher y las aplicaciones elegidas en ArtCraft. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
@@ -143,9 +149,11 @@ node tests/energy.js
 
 Las pruebas de Python usan archivos y una base de datos temporales. Incluyen clasificación clara/oscura, contraste de selección, integridad de Bloom, vistas previas, cambio de indicador y restauración de versiones anteriores. Las pruebas de Node evalúan el tamaño y el centrado de Inicio y los cálculos de energía con datos simulados. `./verify.sh` comprueba los dos temas, la variante activa, el fondo adaptable, la sesión, el panel, la batería cuando corresponda, Nautilus, los archivos instalados, KWin y los atajos. Funciona sin descargar archivos. La prueba física con teclado, dedos y rotación se realiza aparte.
 
-Las pruebas de la Tienda cubren la detección de Shelly, las búsquedas, el icono, los anclajes, las acciones del lanzador y la reversión con preferencias modificadas. Se ha validado el lanzador de `shelly 3.4.3-1` de CachyOS con KDE en un entorno aislado. Queda pendiente probar la aplicación en los equipos físicos.
+En la Surface Go 3 se comprobó el desplazamiento natural del Type Cover antes y después de recargar la configuración de KWin y libinput. Las pruebas con KConfig aislado cubren la reconexión, la distinción entre ratón y panel táctil y la restauración de ajustes por dispositivo.
 
-Las pruebas de ArtCraft cubren la detección, la integridad del paquete, el anclaje del gestor, la búsqueda y la restauración tras instalar aplicaciones por separado. En sesiones aisladas se comprobaron las ventanas Wayland de ArtCraft Launcher 0.21.1, WordCraft 0.21.0, GridCraft 0.20.0 y DeckCraft 0.20.0, y la resolución de iconos con el gestor de tareas de Plasma 6.8.4. La instalación de paquetes con privilegios se simuló.
+Las pruebas de la Tienda cubren la detección de Shelly, las búsquedas, el icono, los anclajes, las acciones del lanzador y la reversión con preferencias modificadas. En la Surface se abrió `shelly 3.4.3-1` con `Win+3` y se comprobó la búsqueda «tienda» en inglés.
+
+Las pruebas de ArtCraft cubren la detección, la integridad del paquete, el anclaje del gestor, la búsqueda y la restauración tras instalar aplicaciones por separado. En sesiones aisladas se comprobaron las ventanas Wayland de ArtCraft Launcher 0.21.1, WordCraft 0.21.0, GridCraft 0.20.0 y DeckCraft 0.20.0, y la resolución de iconos con el gestor de tareas de Plasma 6.8.4. En la Surface se instaló el gestor y se abrió su catálogo desde Inicio.
 
 La prueba de traducciones comprueba las etiquetas y las ayudas de la batería para `es_ES`, `es_MX`, `es_CO`, `es_PE` y `es_AR`. Cuando están disponibles Qt Quick Test y los módulos de Plasma 6.8, Python también abre el componente QML fuera de pantalla con formatos de España y México. Usa `localedef` en una carpeta temporal y datos simulados, sin conectarse a la sesión ni a la batería real.
 
