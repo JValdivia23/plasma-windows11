@@ -17,7 +17,7 @@ import battery
 import store
 import themes
 import touchpad
-from backups import (ACTIVE, AGENT, CONFIGS, HOME, STATE, capture, favorites,
+from backups import (ACTIVE, AGENT, CONFIGS, HOME, SEARCH_PAGE, STATE, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -559,20 +559,25 @@ def install(args):
         verify(previous)
         print("Panel táctil actualizado." if groups else "Perfil ya aplicado. Sin cambios.")
         return
-    # Earlier profiles already pinned the launcher. Add just its search provider
-    # when the existing installation is otherwise current.
-    if (not args.reapply and previous.get("complete") and options["artcraft_search"]
-            and not previous.get("artcraft_search") and not changes and not groups
-            and all(previous.get(k) == v for k, v in options.items() if k not in ("revision", "artcraft_search"))
-            and all(safe_path(k).is_file() and safe_path(k).read_bytes() == v
-                    for k, v in data.items() if k not in artcraft.SEARCH_FILES)):
-        snapshot = capture(artcraft.SEARCH_FILES)
+    # Add or update search without reapplying the panel, favorites or shortcuts.
+    updates = {}
+    if (not args.reapply and previous.get("complete") and not changes and not groups
+            and all(previous.get(k) == v for k, v in options.items() if k not in ("revision", "artcraft_search"))):
+        for name, raw in data.items():
+            path = safe_path(name)
+            if not path.is_file() or path.read_bytes() != raw:
+                updates[name] = raw
+    if updates and updates.keys() <= artcraft.SEARCH_FILES | {SEARCH_PAGE}:
+        snapshot = capture(updates)
         active = dict(previous, **options, latest=snapshot, complete=False,
-                      managed=sorted(set(previous["managed"]) | artcraft.SEARCH_FILES))
+                      managed=sorted(set(previous["managed"]) | updates.keys()))
         save_json(ACTIVE, active)
-        for name in artcraft.SEARCH_FILES:
-            write(safe_path(name), data[name], 0o644)
-        refresh_search()
+        for name, raw in updates.items():
+            write(safe_path(name), raw, 0o644)
+        if artcraft.SEARCH_FILES.intersection(updates):
+            refresh_search()
+        if SEARCH_PAGE in updates and not args.native:
+            print("Inicio cargará la nueva vista de búsqueda al volver a entrar en Plasma.")
         verify(active)
         active["complete"] = True
         save_json(ACTIVE, active)

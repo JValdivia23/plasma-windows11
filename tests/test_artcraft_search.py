@@ -1,5 +1,6 @@
 """Real desktop entries and a private session bus. The test launcher only writes a marker."""
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -74,6 +75,21 @@ class SearchTests(unittest.TestCase):
         override.unlink()
         self.launcher.unlink()
         self.assertEqual(search.matches("Word"), [])
+
+    def test_live_search_headings(self):
+        runner = Path("/usr/lib/qt6/bin/qmltestrunner")
+        imports = os.environ.get("QML_IMPORT_PATH", "").split(os.pathsep) + ["/usr/lib/qt6/qml"]
+        if not runner.is_file() or not any((Path(p) / "org/kde/milou/qmldir").is_file() for p in imports if p):
+            self.skipTest("Se necesitan Qt Quick Test y Milou.")
+        env = {k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "QML_IMPORT_PATH", "QT_PLUGIN_PATH",
+                                         "XDG_DATA_DIRS") if k in os.environ}
+        env.update(HOME=str(self.home), XDG_RUNTIME_DIR=str(self.home), LANG="C.UTF-8",
+                   QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
+                   DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent", DBUS_SYSTEM_BUS_ADDRESS="unix:path=/nonexistent")
+        test = Path(__file__).resolve().with_name("tst_search.qml")
+        result = subprocess.run([runner, "-input", test], cwd=self.home, env=env, timeout=25,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
 
     @unittest.skipUnless(shutil.which("dbus-daemon"), "Se necesita dbus-daemon.")
     def test_dbus_activation_and_install_between_match_and_run(self):

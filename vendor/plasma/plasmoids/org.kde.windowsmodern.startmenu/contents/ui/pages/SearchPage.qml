@@ -568,8 +568,9 @@ Item {
                     rowHeight: 38
                 }
 
-                // Custom section header: full-row, collapsible
-                section.delegate: Rectangle {
+                component CategoryHeader: Rectangle {
+                    required property string section
+                    objectName: "wmSearchCategory"
                     width: resultsView.contentColumnWidth
                     height: headerRow.implicitHeight + Kirigami.Units.smallSpacing
                     radius: ControlMetrics.controlCornerRadius
@@ -579,8 +580,6 @@ Item {
                     Accessible.role: Accessible.Button
                     Accessible.name: section
                     Accessible.onPressAction: searchPage.toggleCollapsed(section)
-
-                    readonly property string category: section
 
                     RowLayout {
                         id: headerRow
@@ -628,160 +627,174 @@ Item {
                     }
                 }
 
-                // Custom delegate: Win11 38px row (44px for Best Match row 0) + 3x16px leading accent pill
+                // Keep each heading in its first live row. Qt's separate section
+                // delegates can outlive removed Milou results across searches.
                 delegate: Item {
                     id: resultDelegate
 
                     width: resultsView.contentColumnWidth
-                    readonly property bool categoryCollapsed: searchPage.isCollapsed(resultDelegate.ListView.section)
+                    readonly property string category: ListView.section
+                    readonly property bool categoryCollapsed: searchPage.isCollapsed(category)
                     readonly property bool isBestMatch: index === 0
-                    visible: index >= 0 && index < resultsView.count && !categoryCollapsed
-                    height: categoryCollapsed ? 0 : (isBestMatch ? 44 : 38)
-                    enabled: visible && model.enabled !== false
+                    visible: index >= 0 && index < resultsView.count
+                    height: heading.implicitHeight + (categoryCollapsed ? 0 : (isBestMatch ? 44 : 38))
 
                     required property int index
                     required property var model
-
                     readonly property bool isCurrent: ListView.isCurrentItem
                     readonly property bool pointerHovered: resultMouse.containsMouse && searchPage.pointerMoved
                     readonly property var matchedApp: typeof searchPage.appLookup === "function"
                         ? searchPage.appLookup(resultDelegate.model.urls) : null
 
-                    Accessible.role: Accessible.ListItem
-                    Accessible.name: resultDelegate.model.display || ""
-                    Accessible.selected: isCurrent
+                    Loader {
+                        id: heading
+                        active: resultDelegate.category.length > 0
+                            && (resultDelegate.index === 0 || resultDelegate.category !== resultDelegate.ListView.previousSection)
+                        sourceComponent: CategoryHeader { section: resultDelegate.category }
+                    }
 
-                    // Win11 card-row hover/selected fill
-                    Rectangle {
+                    Item {
+                        id: resultBody
                         anchors.fill: parent
-                        radius: ControlMetrics.controlCornerRadius
-                        color: ColorType.rowFill(
-                            searchPage.isDark,
-                            resultDelegate.isCurrent,
-                            resultDelegate.pointerHovered,
-                            resultMouse.containsPress)
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.microInteractionDuration : 0
-                            }
-                        }
-                    }
+                        anchors.topMargin: heading.implicitHeight
+                        visible: !resultDelegate.categoryCollapsed
+                        enabled: visible && resultDelegate.model.enabled !== false
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: resultDelegate.model.display || ""
+                        Accessible.selected: resultDelegate.isCurrent
 
-                    // Win11 3x16px leading accent selection indicator
-                    Rectangle {
-                        objectName: "wmSearchSelectionIndicator"
-                        anchors.left: parent.left
-                        anchors.leftMargin: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: ControlMetrics.listSelectionPillWidth
-                        height: resultMouse.containsPress
-                            ? ControlMetrics.listSelectionPillPressedHeight
-                            : ControlMetrics.listSelectionPillHeight
-                        radius: 1.5
-                        color: searchPage.accentColor
-                        visible: resultDelegate.isCurrent
-                        Behavior on height {
-                            NumberAnimation {
-                                duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.controlFastDuration : 0
-                                easing.type: Easing.OutCubic
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.left: parent.left
-                        anchors.leftMargin: Kirigami.Units.largeSpacing + 2
-                        anchors.right: parent.right
-                        anchors.rightMargin: Kirigami.Units.largeSpacing
-                        spacing: Kirigami.Units.largeSpacing
-
-                        Item {
-                            Layout.preferredWidth: StartMetrics.listAppIconSize
-                            Layout.preferredHeight: StartMetrics.listAppIconSize
-                            readonly property var iconEntry: resultDelegate.matchedApp || ({
-                                decoration: resultDelegate.model.decoration,
-                                url: (resultDelegate.model.urls || [])[0] || ""
-                            })
-                            readonly property string kcmGlyphRole: resultDelegate.matchedApp
-                                ? ""
-                                : Tools.searchResultGlyphRole(iconEntry)
-
-                            NativeGlyph {
-                                id: kcmSearchGlyph
-                                anchors.centerIn: parent
-                                width: 20
-                                height: 20
-                                roleName: parent.kcmGlyphRole
-                                visible: parent.kcmGlyphRole.length > 0 && nativeSource.length > 0
-                            }
-
-                            ApplicationIcon {
-                                anchors.fill: parent
-                                visible: !kcmSearchGlyph.visible
-                                roundToIconSize: false
-                                source: resultDelegate.matchedApp || Tools.isFolderEntry(parent.iconEntry)
-                                        || Tools.desktopApplicationId(parent.iconEntry) || String(parent.iconEntry.url).startsWith("file:")
-                                    ? Tools.applicationIconSource(parent.iconEntry,
-                                        relative => StandardPaths.locate(StandardPaths.GenericDataLocation,
-                                            relative, StandardPaths.LocateFile),
-                                        searchPage.isDark)
-                                    : resultDelegate.model.decoration || ""
-                                fallback: resultDelegate.matchedApp || Tools.isFolderEntry(parent.iconEntry)
-                                        || Tools.desktopApplicationId(parent.iconEntry) || String(parent.iconEntry.url).startsWith("file:")
-                                    ? Tools.entryFallbackIcon(parent.iconEntry) : "application-x-executable"
-                                animated: false
+                        // Win11 card-row hover/selected fill
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: ControlMetrics.controlCornerRadius
+                            color: ColorType.rowFill(
+                                searchPage.isDark,
+                                resultDelegate.isCurrent,
+                                resultDelegate.pointerHovered,
+                                resultMouse.containsPress)
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.microInteractionDuration : 0
+                                }
                             }
                         }
 
-                        PlasmaComponents3.Label {
-                            id: displayLabel
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            color: Kirigami.Theme.textColor
-                            text: resultDelegate.model.display || ""
-                            font.pointSize: Kirigami.Theme.defaultFont.pointSize - 1
-                            font.weight: resultDelegate.isBestMatch ? Font.DemiBold : Font.Normal
-                            textFormat: Text.PlainText
-                            verticalAlignment: Text.AlignVCenter
-                        }
-
-                        PlasmaComponents3.Label {
-                            visible: text.length > 0 && !searchPage.showPreviewPane
-                            opacity: Theme.dimmedTextOpacity
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
-                            color: Kirigami.Theme.textColor
-                            text: resultDelegate.model.subtext || ""
-                            textFormat: Text.PlainText
-                            font.pointSize: Kirigami.Theme.defaultFont.pointSize - 2
-                            verticalAlignment: Text.AlignVCenter
-                            Layout.maximumWidth: resultsView.width * 0.35
-                        }
-                    }
-
-                    MouseArea {
-                        id: resultMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: mouse => {
-                            resultsView.currentIndex = resultDelegate.index
-                            if (mouse.button === Qt.RightButton) {
-                                openResultContextMenu(mouse.x, mouse.y)
-                                return
+                        // Win11 3x16px leading accent selection indicator
+                        Rectangle {
+                            objectName: "wmSearchSelectionIndicator"
+                            anchors.left: parent.left
+                            anchors.leftMargin: 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: ControlMetrics.listSelectionPillWidth
+                            height: resultMouse.containsPress
+                                ? ControlMetrics.listSelectionPillPressedHeight
+                                : ControlMetrics.listSelectionPillHeight
+                            radius: 1.5
+                            color: searchPage.accentColor
+                            visible: resultDelegate.isCurrent
+                            Behavior on height {
+                                NumberAnimation {
+                                    duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.controlFastDuration : 0
+                                    easing.type: Easing.OutCubic
+                                }
                             }
-                            searchPage.activateCurrent()
                         }
-                        onEntered: {
-                            if (searchPage.trackPointer(resultMouse, mouseX, mouseY)) {
+
+                        RowLayout {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: Kirigami.Units.largeSpacing + 2
+                            anchors.right: parent.right
+                            anchors.rightMargin: Kirigami.Units.largeSpacing
+                            spacing: Kirigami.Units.largeSpacing
+
+                            Item {
+                                Layout.preferredWidth: StartMetrics.listAppIconSize
+                                Layout.preferredHeight: StartMetrics.listAppIconSize
+                                readonly property var iconEntry: resultDelegate.matchedApp || ({
+                                    decoration: resultDelegate.model.decoration,
+                                    url: (resultDelegate.model.urls || [])[0] || ""
+                                })
+                                readonly property string kcmGlyphRole: resultDelegate.matchedApp
+                                    ? ""
+                                    : Tools.searchResultGlyphRole(iconEntry)
+
+                                NativeGlyph {
+                                    id: kcmSearchGlyph
+                                    anchors.centerIn: parent
+                                    width: 20
+                                    height: 20
+                                    roleName: parent.kcmGlyphRole
+                                    visible: parent.kcmGlyphRole.length > 0 && nativeSource.length > 0
+                                }
+
+                                ApplicationIcon {
+                                    anchors.fill: parent
+                                    visible: !kcmSearchGlyph.visible
+                                    roundToIconSize: false
+                                    source: resultDelegate.matchedApp || Tools.isFolderEntry(parent.iconEntry)
+                                            || Tools.desktopApplicationId(parent.iconEntry) || String(parent.iconEntry.url).startsWith("file:")
+                                        ? Tools.applicationIconSource(parent.iconEntry,
+                                            relative => StandardPaths.locate(StandardPaths.GenericDataLocation,
+                                                relative, StandardPaths.LocateFile),
+                                            searchPage.isDark)
+                                        : resultDelegate.model.decoration || ""
+                                    fallback: resultDelegate.matchedApp || Tools.isFolderEntry(parent.iconEntry)
+                                            || Tools.desktopApplicationId(parent.iconEntry) || String(parent.iconEntry.url).startsWith("file:")
+                                        ? Tools.entryFallbackIcon(parent.iconEntry) : "application-x-executable"
+                                    animated: false
+                                }
+                            }
+
+                            PlasmaComponents3.Label {
+                                id: displayLabel
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                color: Kirigami.Theme.textColor
+                                text: resultDelegate.model.display || ""
+                                font.pointSize: Kirigami.Theme.defaultFont.pointSize - 1
+                                font.weight: resultDelegate.isBestMatch ? Font.DemiBold : Font.Normal
+                                textFormat: Text.PlainText
+                                verticalAlignment: Text.AlignVCenter
+                            }
+
+                            PlasmaComponents3.Label {
+                                visible: text.length > 0 && !searchPage.showPreviewPane
+                                opacity: Theme.dimmedTextOpacity
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                                color: Kirigami.Theme.textColor
+                                text: resultDelegate.model.subtext || ""
+                                textFormat: Text.PlainText
+                                font.pointSize: Kirigami.Theme.defaultFont.pointSize - 2
+                                verticalAlignment: Text.AlignVCenter
+                                Layout.maximumWidth: resultsView.width * 0.35
+                            }
+                        }
+
+                        MouseArea {
+                            id: resultMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: mouse => {
                                 resultsView.currentIndex = resultDelegate.index
+                                if (mouse.button === Qt.RightButton) {
+                                    resultDelegate.openResultContextMenu(mouse.x, mouse.y)
+                                    return
+                                }
+                                searchPage.activateCurrent()
                             }
-                        }
-                        onPositionChanged: mouse => {
-                            if (searchPage.trackPointer(resultMouse, mouse.x, mouse.y)) {
-                                resultsView.currentIndex = resultDelegate.index
+                            onEntered: {
+                                if (searchPage.trackPointer(resultMouse, mouseX, mouseY)) {
+                                    resultsView.currentIndex = resultDelegate.index
+                                }
+                            }
+                            onPositionChanged: mouse => {
+                                if (searchPage.trackPointer(resultMouse, mouse.x, mouse.y)) {
+                                    resultsView.currentIndex = resultDelegate.index
+                                }
                             }
                         }
                     }
@@ -805,7 +818,7 @@ Item {
                             ctx.resolvedIndex = built.entry.row;
                         }
 
-                        const pos = resultDelegate.mapToItem(searchPage, localX, localY);
+                        const pos = resultBody.mapToItem(searchPage, localX, localY);
                         searchPage.contextMenuRequested(built.actions, pos.x, pos.y, ctx);
                     }
                 }

@@ -292,6 +292,8 @@ class StoreTests(unittest.TestCase):
         previous = json.loads(active.read_text())
         del previous["artcraft_search"]
         previous["revision"] = "previous"
+        page = self.home / backups.SEARCH_PAGE
+        page.write_text("previous search page")
         for name in artcraft.SEARCH_FILES:
             previous["managed"].remove(name)
             (self.home / name).unlink()
@@ -305,7 +307,8 @@ class StoreTests(unittest.TestCase):
             profile.install(args)
             reload.assert_called_once()
         panel.assert_called_once()
-        self.assertEqual(set(backups.restore_plan(False)[1]), artcraft.SEARCH_FILES)
+        self.assertEqual(set(backups.restore_plan(False)[1]), artcraft.SEARCH_FILES | {backups.SEARCH_PAGE})
+        self.assertIn("wmSearchCategory", page.read_text())
         self.assertTrue(json.loads(active.read_text())["artcraft_search"])
         proc.return_value.returncode = 1
         with closing(sqlite3.connect(backups.DATABASE)) as db, db:
@@ -314,3 +317,4 @@ class StoreTests(unittest.TestCase):
         self.assertIn("custom", backups.favorites())
         self.assertEqual(json.loads(active.read_text()), previous)
         self.assertFalse(any((self.home / name).exists() for name in artcraft.SEARCH_FILES))
+        self.assertEqual(page.read_text(), "previous search page")
