@@ -1,191 +1,80 @@
 # Plasma Windows 11
 
-Perfil de escritorio para **CachyOS / Arch, KDE Plasma 6.8 y Wayland**. Se probó con Plasma 6.8.4, Qt 6.12.1 y Nautilus 51.2 en una Surface Go 3 LTE. Usa el panel, las tareas, la bandeja, el reloj y el diálogo de sesión de KDE. Inicio y Vista de tareas se instalan como componentes del usuario.
+Un escritorio inspirado en Windows 11 para **KDE Plasma 6.8 en Wayland**, con perfiles para CachyOS y Arch Linux. Pulsa `Win` para buscar una aplicación, `Win+E` para abrir Nautilus y `Win+Z` para colocar dos ventanas en paralelo.
 
-## Cambiar entre claro y oscuro
+<p align="center">
+  <a href="https://github.com/JValdivia23/plasma-windows11/raw/refs/heads/main/docs/media/Surface-Go-3-Plasma-15s.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/portada.webp">
+      <img src="docs/media/demo.webp" width="896" alt="Demostración en una Surface Go 3: Inicio centrado, búsqueda con el teclado táctil, Nautilus, ventanas en paralelo y menú de energía.">
+    </picture>
+  </a>
+  <br>
+  <strong><a href="https://github.com/JValdivia23/plasma-windows11/raw/refs/heads/main/docs/media/Surface-Go-3-Plasma-15s.mp4">Descargar el vídeo con sonido</a></strong> · 15 s · 1080p · 60 fps · MP4
+</p>
 
-1. Pulsa **Win+I** y abre **Ajustes rápidos** (*Quick Settings*).
-2. Elige **Windows 11 Light** o **Windows 11 Dark** y pulsa **Apply**. KDE también ofrece **Automatic** para cambiar según su ciclo de día y noche. La instalación conserva la preferencia automática anterior.
-3. También puedes entrar en **Global Theme** desde esa página. Selecciona una de las dos vistas previas y aplica **Appearance settings**. Deja **Desktop and window layout** desmarcado: Plasma ofrece la distribución de Breeze como alternativa y puede sustituir la barra personalizada.
+La animación recrea la primera versión para Surface Go 3. La versión actual también incluye la bandeja compacta, los detalles de batería y la búsqueda predictiva de ArtCraft.
 
-El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y aplicaciones compatibles con la preferencia de color del escritorio. Cambiar solo **Colors** puede dejar los marcos de las ventanas en el otro modo. En **Wallpaper**, selecciona **Windows 11 Bloom** o **Windows Modern Sky** y deja **Switch dynamic wallpapers** en **Based on whether the Plasma style is light or dark**.
+[Instalación](#instalación) · [Atajos](#atajos) · [Volver atrás](#volver-atrás) · [Guía completa](docs/guia.md)
 
-## Uso
+## Qué cambia
 
-| Teclas | Acción |
-|---|---|
-| `Win` y escribir | Inicio. Busca «explorador», «configuracion», «recortes», «bloc de notas» o «administrador de tareas». |
-| `Win` y escribir `wor`, `exc` o `powerp` | Buscar WordCraft, GridCraft o DeckCraft. Si falta la aplicación, aparece la opción de instalarla desde ArtCraft Launcher. |
-| `Win+E` · `Win+1` · `Win+2` | Abrir Nautilus · activar Archivos · activar el navegador predeterminado. |
-| `Win+3` | Abrir la Tienda (Shelly) cuando está integrada y se conservan los atajos numéricos de Plasma. |
-| `Win+I` · `Win+R` · `Win+S` | Preferencias del sistema · ejecutar con KRunner · buscar con KRunner. |
-| `Win+Tab` · `Alt+Tab` | Vista general · cambiar de ventana. |
-| `Win+←/→` · `Win+Z` | Acoplar a un lado · elegir una distribución de ventanas. |
-| `Win+↑` · `Win+↓` | Maximizar · restaurar y luego minimizar. En una mitad, las flechas permiten acoplar a una esquina. |
-| `Win+Mayús+↓` | Restaurar la ventana. |
-| `Win+Mayús+S` · `Win+Mayús+R` | Seleccionar una región para copiarla · grabar una región con Spectacle. |
-| `Ctrl+Mayús+Esc` | Procesos en el Monitor del sistema de Plasma. |
-| `Alt+F4` | Cerrar la ventana activa con el comportamiento habitual de la aplicación. |
-| `Win+D` y luego `Alt+F4` | En el escritorio, mostrar el menú de energía y sesión de KDE. `Esc` cancela. |
-| `Ctrl+Alt+Supr` | Acceso de sesión de KDE si se conservan sus atajos de fábrica. |
+- **Inicio y barra centrados.** Busca en español o inglés, fija tus aplicaciones y cambia de ventana con la Vista de tareas.
+- **Bandeja compacta.** Red, volumen y batería quedan junto al reloj. La flecha abre dos secciones: los controles habituales de KDE arriba y Bluetooth, brillo, portapapeles y aplicaciones en segundo plano debajo.
+- **Temas claro y oscuro.** El panel, las ventanas y el fondo siguen el modo de Plasma. Incluye los fondos Sky y permite elegir Bloom durante la instalación.
+- **Energía y batería.** En portátiles compatibles, consulta capacidad, salud, consumo en vatios y autonomía estimada en espera. [Cómo se calculan las lecturas](docs/guia.md#energía-y-batería).
+- **Tienda y ofimática.** Shelly se integra como Tienda cuando está disponible. El perfil instala solo el gestor de ArtCraft. Escribe `wor`, `exc` o `powerp` en Inicio para encontrar WordCraft, GridCraft o DeckCraft y decidir cuáles instalar.
 
-`Win` es `Meta` en KDE. Para fijar o quitar aplicaciones, usa el menú contextual de Inicio o de la barra. El extremo derecho de la barra muestra el escritorio. Los atajos nativos de bloqueo, portapapeles, cambio de salida de vídeo y escritorios se conservan.
+## Instalación
 
-### Bandeja compacta
+Usa tu sesión gráfica de **Plasma 6.8.x en Wayland**. Necesitas un único panel con Kickoff, tareas de solo iconos, bandeja y reloj digital. Consulta los [paquetes necesarios](docs/guia.md#instalar) antes de empezar.
 
-De izquierda a derecha: **flecha, red Wi-Fi, volumen, batería, hora y fecha, mostrar escritorio**. Plasma muestra los indicadores disponibles en cada equipo. Los avisos de cámara, micrófono y pantalla compartida de KDE pueden aparecer temporalmente junto a la flecha.
+> [!IMPORTANT]
+> El instalador modifica el panel, los favoritos, los atajos y el explorador de archivos predeterminado de tu cuenta. Guarda una copia en `~/.local/state/plasma-windows11/`. Conserva esa carpeta para poder volver atrás.
 
-Pulsa la flecha para abrir **Estado y notificaciones** (*Status and Notifications*):
+| Perfil | Equipo | Panel | Validación |
+|---|---|---:|---|
+| `base` | PC o portátil | 46 px | Simulación |
+| `surface-go3` | Microsoft Surface Go 3 con teclado virtual | 48 px | Probado en CachyOS con Plasma 6.8.4 |
+| `huawei-d14` | Huawei MateBook D14 | 44 px | Simulación; pendiente de prueba física |
 
-- **Arriba** se mantienen Notificaciones, Método de entrada, Clima, Discos y dispositivos, Configuración de pantalla y KDE Connect cuando están disponibles.
-- **Debajo de la línea**, en **Más controles y aplicaciones** (*More controls and apps*), aparecen Bluetooth, Brillo y color, Portapapeles y los iconos de aplicaciones como ArtCraft Launcher y Cachy-Update. Las aplicaciones nuevas que usen la bandeja aparecen aquí.
-
-Usa un toque o clic para abrir un control, o una pulsación prolongada o clic derecho para ver sus acciones. Puedes usar las flechas, `Intro` y `Esc`. Las dos secciones se desplazan juntas. La lista se adapta a los componentes que estén habilitados.
-
-En un perfil ya instalado, `./tray.sh --dry-run` simula la actualización y `./tray.sh` la aplica en la sesión abierta. `./tray.sh --stock` recupera la distribución original de Plasma y sus preferencias de visibilidad. La elección se mantiene al actualizar el perfil. El indicador ampliado de batería se gestiona por separado.
-
-El componente de usuario `org.plasmaw11.tray` organiza las vistas y reutiliza los controles, menús y colores de la bandeja nativa. Depende de la estructura interna de los paneles horizontales de Plasma 6.8. Si cambia esa estructura y el componente no reconoce las vistas, conserva la distribución de KDE. Comprueba el resultado con `./verify.sh` tras actualizar Plasma.
-
-### Desplazamiento natural
-
-En los tres perfiles, al deslizar dos dedos por el panel táctil el contenido sigue el movimiento de los dedos. KDE guarda **NaturalScroll** como valor predeterminado de los paneles táctiles y el instalador corrige los dispositivos compatibles que lo tenían desactivado. Usa el tipo de dispositivo que comunica KWin y la identidad estable de cada panel. La rueda del ratón, la pantalla táctil y la velocidad de desplazamiento conservan sus ajustes.
-
-`./verify.sh` comprueba el valor guardado y el que aplica KWin. Si se invierte el sentido, conecta el panel táctil y repite el comando de instalación con el mismo perfil y opciones. Si solo cambió el desplazamiento, se corrige en la sesión abierta y se mantienen el panel de Plasma y los favoritos. En la Surface, el dispositivo se llama **Microsoft Surface Keyboard Touchpad**.
-
-### Tienda de aplicaciones
-
-Los tres perfiles usan [Shelly](https://www.seafoam-labs.org/shelly-alpm/) como **Tienda** (*Store*) si está instalado o disponible en los repositorios de `pacman`. La bolsa azul de Windows 11 aparece en Inicio y en el tercer anclaje de la barra, después de Nautilus y del navegador. Busca `Shelly`, `Tienda`, `Store` o `Microsoft Store`. El acceso **Centro de software** del menú contextual de Inicio también abre Shelly.
-
-La tienda ofrece software de Linux. Se usa el lanzador `com.shellyorg.shelly.desktop` del paquete con una personalización local para ambas variantes de PlasmaW11. Conserva las acciones y los enlaces del lanzador. Si aún no existe `~/.config/shelly/settings.json`, se propone la página de recomendaciones, la cuadrícula de paquetes y el modo de color del sistema en las versiones compatibles. Se respetan las preferencias existentes, las confirmaciones de seguridad y las fuentes de paquetes. El perfil no habilita AUR ni Flatpak.
-
-Shelly sustituye a Discover en los favoritos del perfil. CachyOS Package Installer y Discover siguen disponibles si estaban instalados. Para exigir Shelly, añade `--shelly` al instalador. Para omitir o quitar la integración, ejecuta el instalador con tu perfil y `--no-shelly`: se recuperan los dos anclajes de la barra y Discover vuelve a Inicio si existe. El paquete Shelly permanece instalado. Al volver a ejecutar el instalador sin estas opciones, se aplica la detección automática.
-
-### ArtCraft y aplicaciones de oficina
-
-Los tres perfiles anclan **ArtCraft Launcher** en la primera fila de Inicio. Es el único paquete de la suite que solicita el instalador. La búsqueda predictiva funciona en **Inicio → Todo** (*All*) y en **KRunner** (`Win+S`). Puedes dejar de escribir en cuanto aparezca la aplicación:
-
-| Busca | Si falta la aplicación | Icono | Uso |
-|---|---|---|---|
-| `wor` → Word | Instalar WordCraft | W azul | Documentos |
-| `exc` → Excel | Instalar GridCraft | X verde | Hojas de cálculo |
-| `powerp` → PowerPoint | Instalar DeckCraft | P naranja | Presentaciones |
-
-Las sugerencias empiezan con tres letras. Con `pow`, `powe` y `power`, los controles de energía conservan la prioridad. Al escribir `powerp` o `power p`, Inicio da prioridad a DeckCraft, incluso si te detienes en `powerpoin`. Los resultados del centro de software, como LibreOffice, siguen disponibles. KRunner conserva el orden de sus complementos favoritos.
-
-Selecciona la sugerencia para abrir **ArtCraft Launcher**. En el catálogo, pulsa `Ctrl+K`, busca el nombre que indica el resultado y pulsa **Install** si quieres instalarla. El gestor 0.21.1 abre el catálogo general. Buscar o seleccionar un resultado no instala nada. La siguiente búsqueda comprueba cada aplicación por separado: si ya está instalada desaparece su sugerencia y, si la quitas, vuelve a aparecer.
-
-El complemento de KRunner se activa bajo demanda al escribir el comienzo de uno de los tres nombres, también con `Microsoft` delante o `Power Point` separado. Las sugerencias desaparecen si continúas con otra palabra, una frase o un archivo como `excel.xlsx`. Comprueba los accesos de usuario y de sistema en las rutas XDG locales, sin consultar la red. Se cierra tras 20 segundos de inactividad. El filtro **Aplicaciones** de Inicio se reserva para aplicaciones instaladas.
-
-Los iconos aparecen en Inicio y en la barra al abrir o anclar cada aplicación. Se usan los identificadores `ai.storyteller.wordcraft`, `ai.storyteller.gridcraft` y `ai.storyteller.deckcraft`. Plasma reconoce las nuevas instalaciones sin volver a ejecutar el perfil. Los nombres, las asociaciones de archivos, los ejecutables y el catálogo interno de ArtCraft se conservan. No se crean accesos a aplicaciones ausentes. Para ver los iconos originales, cambia **Iconos** a **Breeze** en Preferencias del sistema.
-
-Los paquetes nativos de Arch incluyen `Word`, `Excel` y `PowerPoint` como términos de búsqueda para KDE. Inicio de Windows Modern también reconoce los nombres parciales en los accesos locales de AppImage creados por ArtCraft. Con AppImage en Kickoff o KRunner, usa el nombre de la aplicación si faltan las palabras clave.
-
-El instalador reutiliza el acceso `ai.storyteller.artcraft-launcher.desktop` cuando está disponible. Si falta, busca el gestor en los repositorios configurados. En su ausencia, `--install-deps` descarga el [paquete oficial de ArtCraft Launcher 0.21.1](https://github.com/storytold/craft-launcher/releases/tag/v0.21.1) para `x86_64` o `aarch64` (unos 18 MB), comprueba el tamaño y SHA-256 fijados en `src/artcraft.py` y solicita confirmación con `sudo pacman -U --needed`. Se respeta la política de firmas de `pacman`. El paquete local se actualiza por separado; el perfil no añade repositorios ni sustituye un gestor existente.
-
-Para omitir la instalación del gestor o retirar su anclaje y las sugerencias del perfil, añade `--no-artcraft-launcher` al comando de instalación. Se respetan los anclajes previos del usuario. Los iconos forman parte del tema incluso si prefieres instalar las aplicaciones por tu cuenta.
-
-### Energía y batería
-
-Los tres perfiles (`base`, `surface-go3` y `huawei-d14`) incluyen el indicador ampliado. En portátiles con batería interna, PowerDevil 6.8, UPower y el indicador de KDE activo, el instalador lo habilita automáticamente. En equipos sin batería interna se conserva el indicador de KDE.
-
-Pulsa el icono de batería de la bandeja para abrir **Energía y batería** (*Power & Battery*). Se conservan los perfiles de energía, el porcentaje, el tiempo restante o de carga, los avisos y el control de bloqueo y suspensión de KDE. Las etiquetas y sus ayudas siguen el idioma de Plasma. Las cifras respetan el formato regional: por ejemplo, `2,3 W` en España y `2.3 W` en México. Si cambias el idioma en KDE, vuelve a iniciar sesión para aplicarlo. La traducción viene incluida.
-
-| Español | Inglés | Lectura |
-|---|---|---|
-| **Capacidad** | **Battery Size** | Energía útil al cargar por completo, en Wh. UPower suma las baterías internas. |
-| **Estado de salud de la batería** | **Battery Health** | Capacidad actual de cada batería respecto a la de fábrica, en %. |
-| **Descargando** / **Cargando** | **Discharging** / **Charging** | Potencia que sale de las baterías o entra en ellas, en W. Si la carga se detiene, KDE indica el estado junto al porcentaje. |
-| **En reposo** | **Idle Power** | Potencia media durante el último periodo de inactividad o bloqueo con el equipo despierto y sin cargador. Se calcula al volver o al comenzar una suspensión, con dos lecturas separadas al menos un minuto. |
-| **Consumo en suspensión** | **Deep Sleep** | Potencia media en W durante la última suspensión válida, incluida `s2idle`. Al pasar el puntero se muestran los Wh consumidos y la duración. |
-| **Autonomía en espera** | **Standby** | Tiempo estimado en suspensión con la carga que queda y el consumo de **Deep Sleep**. |
-
-Para **Deep Sleep** y **Standby** cuenta una suspensión de al menos cinco minutos sin cargador, con lecturas válidas antes y después. Cerrar la tapa cuenta si el equipo entra en suspensión. El nombre «Deep Sleep» sigue la terminología de Omarchy; incluye la suspensión `s2idle` y no certifica un estado concreto del procesador. El widget usa las señales de suspensión y reanudación de logind y las lecturas de UPower, que pueden tener unos segundos de desfase.
-
-La potencia media es la pérdida de energía (Wh) dividida por el intervalo (horas). La autonomía en espera es la energía restante dividida por el consumo medido al dormir. **—** indica que faltan datos. Cada muestra se reemplaza cuando hay otra válida y caduca a los siete días o si cambia la capacidad plena.
-
-El indicador `org.plasmaw11.battery` conserva la visibilidad y la preferencia de porcentaje de la bandeja del usuario. Las lecturas se actualizan con las señales de UPower, logind y el bloqueo de pantalla. El indicador no solicita suspensiones, bloqueos ni alarmas.
-
-Para actualizar **solo la batería** de un perfil que ya incluye los temas globales, ejecuta `./battery.sh --dry-run`, `./battery.sh` y `./verify.sh`. Para volver al indicador de KDE sin cambiar el resto del escritorio, usa `./battery.sh --stock`. Los archivos de la variante quedan instalados e inactivos. Vuelve a activarla con `./battery.sh`. Al desactivar un indicador, Plasma elimina sus muestras; el respaldo conserva la configuración anterior.
-
-## Instalar
-
-Usa la cuenta de la persona que empleará el equipo, en su sesión gráfica desbloqueada. Se necesita un panel de Plasma con Kickoff, tareas de solo iconos, bandeja y reloj digital; rutas XDG estándar; navegador predeterminado y un perfil de KDE ya inicializado. El instalador se detiene ante varios paneles, una versión de Plasma distinta de 6.8, enlaces en las rutas de destino o conflictos de teclado ajenos al perfil.
-
-Requisitos en Arch: `plasma-desktop`, `plasma-workspace`, `kwin`, `aurorae`, `breeze-icons`, `plasma5support`, `kglobalacceld`, `qt6-tools` (`qdbus6`), `kconfig`, `kservice`, `python`, `python-gobject`, `gdk-pixbuf2`, `librsvg`, `glib2`, `xdg-utils`, `xdg-user-dirs`, `spectacle`, `plasma-systemmonitor`, `systemd` de usuario y `procps-ng`. Comprueba antes que el estado de paquetes sea compatible; el script no actualiza el sistema.
+**1. Clona el proyecto y simula la instalación.** Sustituye `base` por tu perfil en ambos pasos. Ejecuta los scripts como usuario, sin `sudo`.
 
 ```sh
+git clone https://github.com/JValdivia23/plasma-windows11.git ~/Projects/plasma-windows11
 cd ~/Projects/plasma-windows11
-./install.sh --profile surface-go3 --wallpaper bloom --dry-run
-./install.sh --profile surface-go3 --wallpaper bloom --install-deps
+./install.sh --profile base --dry-run
+```
+
+**2. Revisa el resultado, aplica el perfil y compruébalo.** Si solo faltan dependencias, `--install-deps` solicita permiso para instalarlas. Para omitir Shelly o ArtCraft Launcher, añade `--no-shelly` o `--no-artcraft-launcher` a ambos comandos de instalación.
+
+```sh
+./install.sh --profile base --install-deps
 ./verify.sh
 ```
 
-`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, ArtCraft Launcher y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados y, solo para ArtCraft Launcher si falta en ellos, la descarga verificada descrita arriba. El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
+El perfil conserva el idioma, el teclado y la escala de pantalla. Activa el desplazamiento natural del panel táctil. Los controladores y el kernel se gestionan por separado.
 
-**Fondos.** En una instalación nueva sin `--wallpaper`, se usa `sky`, incluido en el proyecto. `--wallpaper bloom` añade el par original de 3840 × 2400 de Microsoft para uso local. La primera vez descarga unos 3 MB de la revisión indicada en [la referencia](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern). Para instalar sin conexión, añade `--bloom-dir /ruta/a/carpeta` con esas mismas imágenes como `light.jpg` y `dark.jpg`. Se validan por SHA-256 antes de modificar el escritorio. Si ya están instaladas se reutilizan. Las vistas previas se generan localmente a partir del fondo y los iconos, sin capturar el escritorio.
+## Atajos
 
-| Perfil | Barra | Particularidades |
-|---|---:|---|
-| `base` | 46 px lógicos | Base común y aplicaciones que encuentre instaladas. |
-| `surface-go3` | 48 px | Añade Cámara Surface si existe, comprueba el teclado virtual y conserva la configuración táctil. |
-| `huawei-d14` | 44 px | Portátil sin ajustes específicos de la Surface. Pendiente de prueba en el equipo físico. |
+| Teclas | Acción |
+|---|---|
+| `Win` y escribir | Buscar en Inicio |
+| `Win+E` | Abrir Archivos con Nautilus |
+| `Win+I` | Abrir Preferencias del sistema |
+| `Win+Tab` | Ver las ventanas y los escritorios |
+| `Win+Z` | Elegir cómo distribuir las ventanas |
+| `Win+Mayús+S` | Capturar una región con Spectacle |
+| `Win+D` y después `Alt+F4` | Abrir el menú de energía desde el escritorio. `Esc` lo cierra. |
 
-Para la MateBook, copia el directorio del proyecto y cambia `surface-go3` por `huawei-d14` en ambos comandos. No copies las configuraciones, las copias de seguridad, los controladores ni los identificadores de pantalla de otro equipo.
-
-### Variantes y mantenimiento
-
-- Repetir el comando con los mismos archivos y perfil comprueba el estado y evita duplicar paneles, widgets y copias. `--reapply` vuelve a configurar las opciones administradas y respeta el modo claro u oscuro que esté seleccionado en KDE. Sin `--wallpaper` se conserva el fondo elegido en la última instalación.
-- Los dos paquetes de `~/.local/share/plasma/look-and-feel/` son `org.plasmaw11.light.desktop` y `org.plasmaw11.dark.desktop`. Se pueden activar también con `plasma-apply-lookandfeel -a org.plasmaw11.dark.desktop` o su equivalente claro. Las vistas previas y los fondos se comparten con las preferencias de KDE. Evita eliminar un tema con sus dependencias desde la galería: las dos variantes comparten componentes.
-- Plasma 6.8 puede reactivar la bienvenida de Breeze al cambiar un tema global. Si estaba desactivada, el perfil incluye `plasma-w11-ksplash.path` en la sesión gráfica del usuario. Al aplicar cualquiera de estas variantes con `Theme=None`, una tarea puntual conserva `Engine=none`. No requiere un proceso propio permanente. Si después prefieres otra bienvenida, selecciónala en **Splash Screen** y ejecuta de nuevo el instalador para incorporarla a las dos variantes.
-- `./install.sh --profile surface-go3 --native` usa Kickoff con el panel y los atajos del perfil. Para volver a Inicio de Windows Modern, ejecuta el instalador sin `--native`.
-- La primera carga de las categorías de Inicio puede tardar unos segundos. Las ediciones de QML de un componente que ya estaba cargado se ven al volver a entrar en Plasma. La instalación nunca cierra la sesión, apaga ni reinicia el equipo.
-- Las entradas de aplicación locales conservan las acciones del sistema y añaden términos de búsqueda en español e inglés. Solo cambia el nombre de Shelly. Al actualizar esas aplicaciones, ejecuta de nuevo el instalador para incorporar los cambios de sus archivos `.desktop`. Comprueba primero cualquier edición manual.
-- Dolphin continúa disponible. `inode/directory`, el servicio D-Bus `org.freedesktop.FileManager1`, las ubicaciones de Inicio y el primer anclaje apuntan a Nautilus. Las aplicaciones con un explorador integrado o llamadas directas a otro programa pueden abrir sus propios diálogos.
-- Los controles de ventana de GTK/libadwaita y algunas aplicaciones los dibuja la propia aplicación. Se conservan el idioma, las fuentes instaladas, el teclado, la configuración de pantalla, la red, los controladores, el arranque y el inicio de sesión. En la bandeja siguen disponibles los módulos de Plasma.
+Con una aplicación activa, `Alt+F4` cierra su ventana. [Ver todos los atajos](docs/guia.md#uso).
 
 ## Volver atrás
 
-Cada aplicación del instalador guarda los archivos de usuario afectados, su estado de existencia, sumas SHA-256, favoritos globales de aplicaciones, la distribución de Plasma y el inventario de paquetes. Se guardan en `~/.local/state/plasma-windows11/snapshots/`; `active.json` identifica la copia inicial y la última. **Conserva esa carpeta**. El perfil puede tocar archivos compartidos con otras preferencias, como `kwinrc`, `kdeglobals`, `ksplashrc`, los valores de `kdedefaults/`, los marcadores de GTK y `mimeapps.list`. Restaurar recupera la versión completa de esos archivos y de los favoritos globales; primero se conserva otra copia del estado que se va a sustituir.
+Para recuperar solo la bandeja o el indicador de batería de KDE, usa `./tray.sh --stock` o `./battery.sh --stock` en la sesión abierta. Ejecuta el mismo comando sin `--stock` para volver a activar la variante del perfil.
 
-1. Comprueba la copia desde la sesión abierta: `./uninstall.sh --dry-run`.
-2. Guarda el trabajo y cierra la sesión gráfica. Desde la pantalla de acceso, cambia a una consola de texto, por ejemplo con `Ctrl+Alt+F3`, y entra con el mismo usuario.
-3. Para volver al estado anterior a toda la instalación:
+Para recuperar **todo el escritorio anterior**, comprueba primero la copia con `./uninstall.sh --dry-run`. Guarda tu trabajo, cierra la sesión gráfica y ejecuta `~/Projects/plasma-windows11/uninstall.sh` desde una consola de texto con la misma cuenta. Los paquetes instalados se conservan. [Restaurar una versión concreta](docs/guia.md#volver-atrás).
 
-   ```sh
-   cd ~/Projects/plasma-windows11
-   ./uninstall.sh
-   ```
+## Créditos y licencia
 
-   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de bandeja, batería, desplazamiento o búsqueda de ArtCraft conservan los favoritos globales. La restauración de la bandeja recupera el archivo completo de distribución de Plasma; para cambiar solo la vista en la sesión abierta, usa `./tray.sh --stock`. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
-4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
-
-La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs, Shelly, ArtCraft Launcher y las aplicaciones elegidas en ArtCraft. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
-
-## Pruebas y procedencia
-
-```sh
-python3 -B -m unittest discover -s tests
-node tests/menu.js
-node tests/energy.js
-```
-
-Las pruebas de Python usan archivos y una base de datos temporales. Incluyen clasificación clara/oscura, contraste de selección, integridad de Bloom, vistas previas, cambio de indicador y restauración de versiones anteriores. Las pruebas de Node evalúan el tamaño y el centrado de Inicio y los cálculos de energía con datos simulados. `./verify.sh` comprueba los dos temas, la variante activa, el fondo adaptable, la sesión, el panel, la batería cuando corresponda, Nautilus, los archivos instalados, KWin y los atajos. Funciona sin descargar archivos. La prueba física con teclado, dedos y rotación se realiza aparte.
-
-En la Surface Go 3 se comprobó el desplazamiento natural del Type Cover antes y después de recargar la configuración de KWin y libinput. Las pruebas con KConfig aislado cubren la reconexión, la distinción entre ratón y panel táctil y la restauración de ajustes por dispositivo.
-
-Las pruebas de la Tienda cubren la detección de Shelly, las búsquedas, el icono, los anclajes, las acciones del lanzador y la reversión con preferencias modificadas. En la Surface se abrió `shelly 3.4.3-1` con `Win+3` y se comprobó la búsqueda «tienda» en inglés.
-
-Las pruebas de ArtCraft cubren la detección, la integridad del paquete, el anclaje del gestor y la restauración. Incluyen las ocho combinaciones de aplicaciones instaladas, la activación por D-Bus con un gestor simulado y los títulos de categorías al cambiar de búsqueda. En sesiones aisladas se comprobaron los resultados de Milou en inglés y español, las ventanas Wayland de ArtCraft Launcher 0.21.1, WordCraft 0.21.0, GridCraft 0.20.0 y DeckCraft 0.20.0, y la resolución de iconos con el gestor de tareas de Plasma 6.8.4. En la Surface, Inicio mostró WordCraft ya instalado y las sugerencias para GridCraft y DeckCraft. También se comprobó `Excel` en KRunner.
-
-La prueba de traducciones comprueba las etiquetas y las ayudas de la batería para `es_ES`, `es_MX`, `es_CO`, `es_PE` y `es_AR`. Cuando están disponibles Qt Quick Test y los módulos de Plasma 6.8, Python también abre el componente QML fuera de pantalla con formatos de España y México. Usa `localedef` en una carpeta temporal y datos simulados, sin conectarse a la sesión ni a la batería real.
-
-Las pruebas de la bandeja comprueban el orden, los cambios de estado, el acceso con teclado, el desplazamiento con muchas aplicaciones, los indicadores de privacidad simulados y la recuperación de las vistas de KDE. Qt Quick Test ejecuta la vista aislada en inglés y español. Para regenerar la traducción: `msgfmt --check-format -o desktop/tray-es.mo desktop/tray-es.po`.
-
-### Componentes
-
-- Los tres SVG `assets/icons/PlasmaW11/apps/ai.storyteller.*.svg` adaptan `ms-word.svg`, `ms-excel.svg` y `ms-powerpoint.svg` de [Win11-icon-theme, yeyushengfan258](https://github.com/yeyushengfan258/Win11-icon-theme/tree/a5b460a407da143b32f19a503d7fcebb3edf2371/src/apps/scalable) ([GPL-3.0](LICENSE)). Se simplificaron los trazados y degradados y se sustituyeron las sombras rasterizadas por vectores. Las marcas pertenecen a sus titulares. Las aplicaciones son de [ArtCraft](https://getartcraft.com/apps); el proyecto no distribuye Microsoft Office ni los binarios de ArtCraft.
-- [Microsoft Store logo dark.svg](https://commons.wikimedia.org/wiki/File:Microsoft_Store_logo_dark.svg) de Microsoft, identificado como `PD-textlogo` en Wikimedia Commons. `assets/store.svg` adapta el dibujo vectorial y sus márgenes a Plasma. Las marcas pertenecen a Microsoft. El acceso abre [Shelly](https://github.com/Seafoam-Labs/Shelly-ALPM), sin afiliación a Microsoft ni acceso a su catálogo comercial.
-- [KDE PowerDevil 6.8.4](https://github.com/KDE/powerdevil/tree/v6.8.4/applets/batterymonitor): variante local del indicador de energía con lecturas adicionales. [Cambios, créditos y licencia LGPL-2.0-or-later](vendor/licenses/powerdevil/README.md). Usa módulos QML privados de Plasma 6.8; verificar la compatibilidad al cambiar de serie.
-- [Jeysef / KDE-Windows-Modern 1.3.0](https://github.com/Jeysef/KDE-Windows-Modern/tree/e211171add1422fee8b7c160a74742cad5197c93): esquemas de color, dos fondos, selección de iconos, Aurorae y referencia para el panel. Se ajustaron los colores complementarios para el diálogo de sesión. Véanse [créditos, licencias de iconos y fotografías](assets/Jeysef.md).
-- [YohakuSama / Windows-11-KDE-Theme 2.0.0](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b): Inicio, Vista de tareas, traducciones españolas, Snap Keys y Snap Layouts. Paquete Arch de referencia SHA-256: `551c56dd9605cbf179eca1c4f4351c9927a99b847e9ab6d861b1f91d0abb57ee`. Se adaptaron las ubicaciones y el menú contextual a Nautilus y los símbolos a Breeze. [Atribuciones](vendor/licenses/windows-11-kde-theme/ATTRIBUTION.md) y [licencia](vendor/licenses/windows-11-kde-theme/LICENSE).
-- Código propio bajo GPL-3.0; se respetan las licencias específicas de los componentes y materiales incluidos. Las imágenes Bloom son de Microsoft y tienen sus propios términos; el repositorio excluye tanto los originales como las vistas previas generadas. Se omiten los instaladores globales, los complementos nativos de terceros y las fuentes. No mezclar esta instalación con otros temas que utilicen los mismos identificadores de widgets o scripts.
+El proyecto adapta componentes de [KDE](https://kde.org/), [KDE-Windows-Modern](https://github.com/Jeysef/KDE-Windows-Modern) y [Windows-11-KDE-Theme](https://github.com/YohakuSama/Windows-11-KDE-Theme). El código propio se distribuye bajo [GPL-3.0](LICENSE). Consulta las [pruebas](docs/guia.md#pruebas-y-procedencia) y los [créditos y licencias de cada componente](docs/guia.md#componentes).
