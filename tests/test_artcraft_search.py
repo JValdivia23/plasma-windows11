@@ -81,9 +81,15 @@ class SearchTests(unittest.TestCase):
         imports = os.environ.get("QML_IMPORT_PATH", "").split(os.pathsep) + ["/usr/lib/qt6/qml"]
         if not runner.is_file() or not any((Path(p) / "org/kde/milou/qmldir").is_file() for p in imports if p):
             self.skipTest("Se necesitan Qt Quick Test y Milou.")
-        env = {k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "QML_IMPORT_PATH", "QT_PLUGIN_PATH",
-                                         "XDG_DATA_DIRS") if k in os.environ}
+        # The view uses a controlled model. Milou still initializes its native
+        # plugins, some of which require live KWin, KActivities or KGlobalAccel.
+        config = self.home / "config"
+        config.mkdir()
+        plugins = Path("/usr/lib/qt6/plugins/kf6/krunner").glob("*.so")
+        (config / "krunnerrc").write_text("[Plugins]\n" + "".join(f"{p.stem}Enabled=false\n" for p in plugins))
+        env = {k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "QML_IMPORT_PATH") if k in os.environ}
         env.update(HOME=str(self.home), XDG_RUNTIME_DIR=str(self.home), LANG="C.UTF-8",
+                   XDG_CONFIG_HOME=str(config), XDG_DATA_DIRS=str(self.home / "data"),
                    QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                    DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent", DBUS_SYSTEM_BUS_ADDRESS="unix:path=/nonexistent")
         test = Path(__file__).resolve().with_name("tst_search.qml")
