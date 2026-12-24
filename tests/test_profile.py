@@ -266,6 +266,21 @@ class FakeShortcuts(shortcuts.Shortcuts):
 
 
 class ShortcutTests(unittest.TestCase):
+    def test_xremap_preserves_klipper_and_detects_conflicts_on_both_sides(self):
+        bus = FakeShortcuts()
+        klipper = ("plasmashell", "show-on-mouse-pos")
+        bus.values[klipper] = {(shortcuts.META | ord("V"), 0, 0, 0)}
+        bus.check_clipboard()
+        bus.apply()
+        self.assertEqual(bus.owners(shortcuts.META | ord("V")), {klipper})
+        other = ("other", "show-on-mouse-pos")
+        for code in (shortcuts.META | ord("C"), shortcuts.META | ord("V"),
+                     shortcuts.CTRL | shortcuts.INSERT, shortcuts.CTRL | shortcuts.SHIFT | ord("C")):
+            bus.values[other] = {(code, 0, 0, 0)}
+            with self.assertRaisesRegex(RuntimeError, "Conflicto con xremap"):
+                bus.check_clipboard()
+            self.assertIn(other, bus.owners(code))
+
     def test_file_selection_stays_local_and_reports_global_conflicts(self):
         bus = FakeShortcuts()
         self.assertFalse({key for key, _, _ in shortcuts.MOVES} & set(shortcuts.FILE_KEYS.values()))

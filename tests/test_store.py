@@ -18,6 +18,7 @@ import artcraft
 import backups
 import profile
 import store
+import xremap
 
 ENTRY = """[Desktop Entry]
 Name=Shelly
@@ -153,12 +154,13 @@ class StoreTests(unittest.TestCase):
         self.enterContext(patch("profile.themes.previews", return_value={"preview.png": b"preview"}))
         for name in ("check_session", "configure_kwin", "appearance", "refresh_apps", "shell", "dbus", "verify"):
             self.enterContext(patch.object(profile, name, return_value=""))
+        self.enterContext(patch("profile.loaded", side_effect=lambda name: (self.home / xremap.USER_UNIT).is_file()))
         panel = self.enterContext(patch("profile.configure_panel"))
         self.enterContext(patch("backups.shutil.which", return_value=None))
         proc = self.enterContext(patch("subprocess.run"))
         proc.return_value.returncode = 0
         self.enterContext(redirect_stdout(io.StringIO()))
-        args = Namespace(profile="base", native=False, shelly=None, artcraft_launcher=False, dry_run=True, reapply=False,
+        args = Namespace(profile="base", native=False, shelly=None, xremap=None, artcraft_launcher=False, dry_run=True, reapply=False,
                          install_deps=False, wallpaper="sky", bloom_dir=None)
         return args, active, ui, proc, panel
 
@@ -186,6 +188,121 @@ class StoreTests(unittest.TestCase):
                                             "org.freedesktop.DBus.ReloadConfig")
         self.assertFalse(active.exists())
         panel.assert_not_called()
+
+    def test_xremap_only_change_and_restoration_keep_the_panel_and_favorites(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        first = backups.read_json(active)
+        self.assertFalse(first.get("xremap"))
+        self.assertFalse(set(first["managed"]) & xremap.FILES)
+        with closing(sqlite3.connect(backups.DATABASE)) as db, db:
+            db.execute("INSERT INTO ResourceLink VALUES (':global',?,?)", (backups.AGENT, "custom"))
+        args.xremap = args.dry_run = True
+        exe = str(ui)
+        with patch.object(xremap, "PACKAGED", ui), patch.object(xremap, "configure") as configure, \
+                patch.object(xremap, "disable") as disable, \
+                patch.object(xremap, "installed_files", return_value=set()), \
+                patch.object(xremap, "check_available"), patch.object(xremap, "validate"), \
+                patch.object(xremap, "select", side_effect=lambda choice, old, keys:
+                             old if choice is None else exe if choice else None), \
+                patch.object(xremap, "enable_system") as enable, patch.object(xremap, "remove_system") as remove, \
+                patch("profile.shutil.which", side_effect=lambda cmd: cmd if cmd == "setfacl" else None):
+            profile.install(args)
+            configure.assert_not_called()
+            self.assertEqual(backups.read_json(active), first)
+            args.dry_run = False
+            configure.side_effect = RuntimeError("falló el puente")
+            with self.assertRaisesRegex(RuntimeError, "falló el puente"):
+                profile.install(args)
+            self.assertEqual(backups.read_json(active), first)
+            self.assertFalse(any((self.home / name).exists() for name in xremap.FILES))
+            configure.reset_mock(side_effect=True)
+            profile.install(args)
+            configure.assert_called_once_with(None, exe)
+            second = backups.read_json(active)
+            self.assertEqual(second["xremap"], exe)
+            self.assertEqual(set(backups.restore_plan(False)[1]), xremap.FILES)
+            for path, data in xremap.user_files(exe).items():
+                self.assertEqual((self.home / path).read_bytes(), data)
+            args.xremap = None
+            profile.install(args)
+            configure.assert_called_once()
+            self.assertEqual(backups.read_json(active), second)
+            args.xremap = False
+            disable.side_effect = RuntimeError("sudo cancelado")
+            with self.assertRaisesRegex(RuntimeError, "sudo cancelado"):
+                profile.install(args)
+            self.assertEqual(backups.read_json(active), second)
+            self.assertTrue(all((self.home / path).is_file() for path in xremap.FILES))
+            disable.side_effect = None
+            profile.install(args)
+            disable.assert_called_with(exe)
+            configure.assert_called_with(exe, None)
+            self.assertFalse(set(backups.read_json(active)["managed"]) & xremap.FILES)
+            self.assertFalse(any((self.home / path).exists() for path in xremap.FILES))
+            proc.return_value.returncode = 1
+            backups.restore(False, True)
+            enable.assert_not_called()
+            write = backups.write
+
+            def fail_bridge(path, *args):
+                if path == self.home / xremap.USER_UNIT:
+                    raise OSError("sin espacio")
+                return write(path, *args)
+
+            with patch.object(backups, "write", side_effect=fail_bridge):
+                with self.assertRaisesRegex(OSError, "sin espacio"):
+                    backups.restore(False, False)
+            enable.assert_called_once_with(exe)
+            remove.assert_called_once_with(exe)
+            enable.reset_mock()
+            remove.reset_mock()
+            self.assertFalse(backups.read_json(active)["xremap"])
+            self.assertFalse(any((self.home / path).exists() for path in xremap.FILES))
+            backups.restore(False, False)
+            enable.assert_called_once_with(exe)
+            self.assertEqual(backups.read_json(active), second)
+            self.assertTrue(all((self.home / path).is_file() for path in xremap.FILES))
+            backups.restore(False, False)
+            remove.assert_called_once_with(exe)
+            self.assertEqual(backups.read_json(active), first)
+            self.assertIn("custom", backups.favorites())
+        panel.assert_called_once()
+        self.tray_switch.assert_called_once()
+        profile.configure_kwin.assert_called_once()
+
+    def test_xremap_dependency_is_opt_in_for_all_profiles(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.xremap = True
+        exe = self.home / "missing-xremap"
+        with patch.object(xremap, "STANDALONE", exe), patch.object(xremap, "select", return_value=str(exe)), \
+                patch.object(xremap, "install_dependency") as install, patch.object(xremap, "configure") as setup:
+            for args.profile in ("base", "surface-go3", "huawei-d14"):
+                profile.install(args)
+            args.dry_run = False
+            with self.assertRaisesRegex(RuntimeError, "--install-deps"):
+                profile.install(args)
+            install.assert_not_called()
+            setup.assert_not_called()
+            self.assertFalse(active.exists())
+            args.install_deps = True
+            profile.install(args)
+            install.assert_called_once_with(str(exe))
+            setup.assert_called_once_with(None, str(exe))
+            self.assertEqual(backups.read_json(active)["xremap"], str(exe))
+            panel.assert_called_once()
+            proc.return_value.returncode = 1
+            with patch.object(xremap, "installed_files", return_value=set()), \
+                    patch.object(xremap, "remove_system") as remove:
+                backups.restore(True, True)
+                remove.assert_not_called()
+                backups.restore(True, False)
+                remove.assert_called_once_with(str(exe))
+            self.assertFalse(active.exists())
+            self.assertFalse(any((self.home / path).exists() for path in xremap.FILES))
 
     def test_preview_only_upgrade_keeps_layout_favorites_and_restore_point(self):
         args, active, ui, proc, panel = self.simulated_session()

@@ -18,6 +18,7 @@ import store
 import themes
 import touchpad
 import tray
+import xremap
 from backups import (ACTIVE, AGENT, CONFIGS, HOME, SEARCH_UI, STATE, WORD_PREVIEW, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
 
@@ -169,6 +170,8 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
         data.update(artcraft.search_files(HOME))
     if options.get("word_preview"):
         data[WORD_PREVIEW] = (DESKTOP / "wordcraft.js").read_bytes()
+    if options.get("xremap"):
+        data.update(xremap.user_files(options["xremap"]))
     service = FILE_MANAGER_SERVICE
     require(service.exists() and re.search(r"^Exec=(/usr/bin/)?nautilus ", service.read_text(), re.M),
             "El servicio de Nautilus no coincide con el de Arch.")
@@ -435,6 +438,10 @@ def verify(active):
         print("Búsqueda de ArtCraft: Word → WordCraft · Excel → GridCraft · PowerPoint → DeckCraft")
     keys = Shortcuts()
     keys.verify()
+    if active.get("xremap"):
+        keys.check_clipboard()
+        xremap.verify(active["xremap"])
+        require(loaded("xremap"), "KWin no cargó el script de xremap.")
     if active.get("file_preview"):
         keys.check_file_keys()
     if active.get("battery") or "compact_tray" in active:
@@ -576,6 +583,45 @@ def update_tray(args):
     apply_tray(previous, not args.stock, data, dry_run=args.dry_run)
 
 
+def unload_xremap():
+    if loaded("xremap"):
+        dbus(KWIN, "/Scripting", "unloadScript", "xremap")
+
+
+def stage_install(previous, active):
+    """Resolve the privileged change before modifying a working desktop."""
+    old, new = previous.get("xremap"), active.get("xremap")
+    if old and not new:
+        xremap.disable(old)
+        unload_xremap()
+    if not new or old:
+        save_json(ACTIVE, active)
+        return
+    # A fresh activation owns neither file yet. Keep the old profile usable
+    # if sudo is cancelled or the bridge fails to connect to KWin.
+    created = []
+    started = False
+    try:
+        for name, raw in xremap.user_files(new).items():
+            path = safe_path(name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("xb") as file:
+                created.append(path)
+                file.write(raw)
+        xremap.configure(None, new)
+        started = True
+        require(loaded("xremap"), "KWin no cargó el script de xremap.")
+        save_json(ACTIVE, active)
+    except (Exception, KeyboardInterrupt):
+        if started:
+            xremap.disable(new)
+        for path in created:
+            path.unlink(missing_ok=True)
+        subprocess.run(["systemctl", "--user", "daemon-reload"])
+        unload_xremap()
+        raise
+
+
 def install(args):
     from shortcuts import Shortcuts
     cfg = settings(args.profile)
@@ -583,12 +629,19 @@ def install(args):
     keys = Shortcuts()
     keys.conflicts()
     previous = read_json(ACTIVE) if ACTIVE.exists() else {}
+    old_remap = previous.get("xremap")
+    remap = xremap.select(args.xremap, old_remap, keys)
+    if remap:
+        validate_files(xremap.user_files(remap), previous)
+        if not old_remap:
+            require(not loaded("xremap"), "Ya existe un script de xremap en KWin. Se conserva intacto.")
+    need_remap = remap and not Path(remap).exists()
     wallpaper = args.wallpaper or previous.get("wallpaper", "sky")
     require(not args.bloom_dir or wallpaper == "bloom", "Usa --bloom-dir con --wallpaper bloom.")
     # The active mode belongs to KDE. A switch in System Settings is not an
     # installer change and must not invalidate an otherwise current installation.
     mode = theme_mode()
-    options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper,
+    options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper, "xremap": remap,
                "artcraft_launcher": args.artcraft_launcher, "artcraft_search": args.artcraft_launcher,
                "natural_scroll": True, "file_preview": True, "word_preview": True,
                "compact_tray": previous.get("compact_tray", True),
@@ -597,6 +650,8 @@ def install(args):
                **splash_settings(previous)}
     missing = [pkg for pkg in ("nautilus", "gvfs-smb", "sushi") if
                subprocess.run(["pacman", "-Qq", pkg], capture_output=True).returncode != 0]
+    if remap and not shutil.which("setfacl"):
+        missing.append("acl")
     options["shelly"] = store.select(args.shelly, APPS, missing)
     release = artcraft.select(missing) if args.artcraft_launcher else None
     print(f"Perfil {args.profile}: {cfg['panelHeight']} px; Inicio:",
@@ -616,7 +671,7 @@ def install(args):
     print("Bandeja:", "compacta" if options["compact_tray"] else "KDE original")
     if missing:
         print("Paquetes necesarios:", ", ".join(missing))
-    if missing or release:
+    if missing or release or need_remap:
         if args.dry_run:
             return
         require(args.install_deps, "Usa --install-deps para instalar los paquetes necesarios.")
@@ -627,6 +682,8 @@ def install(args):
                 print("Si Nautilus ya estaba abierto, vuelve a abrirlo al terminar las transferencias.")
         if release:
             artcraft.install_release(release)
+        if need_remap:
+            xremap.install_dependency(remap)
     if args.artcraft_launcher:
         require(artcraft.installed(), "Falta el acceso de ArtCraft Launcher tras instalarlo.")
     if not args.dry_run and not previous.get("file_preview"):
@@ -635,6 +692,8 @@ def install(args):
     data = payload(options, download=args.wallpaper == "bloom", dry_run=args.dry_run,
                    bloom_dir=args.bloom_dir)
     changes = store_changes(options["shelly"], previous)
+    if old_remap and not remap:
+        changes.update({name: None for name in xremap.FILES.intersection(previous["managed"])})
     if not options["artcraft_search"]:
         changes.update({name: None for name in artcraft.SEARCH_FILES.intersection(previous.get("managed", []))})
     names = validate_files(data, previous) | changes.keys()
@@ -656,11 +715,12 @@ def install(args):
         verify(previous)
         print("Panel táctil actualizado." if groups else "Perfil ya aplicado. Sin cambios.")
         return
-    # Update preview, tray or search without reapplying the panel, favorites or shortcuts.
+    # Update individual features without reapplying the panel or favorites.
     updates = {}
-    if (not args.reapply and previous.get("complete") and not changes and not groups
+    if (not args.reapply and previous.get("complete") and changes.keys() <= xremap.FILES and not groups
             and all(previous.get(k) == v for k, v in options.items()
-                    if k not in ("revision", "artcraft_search", "compact_tray", "file_preview", "word_preview"))):
+                    if k not in ("revision", "artcraft_search", "compact_tray", "file_preview", "word_preview", "xremap"))):
+        updates.update(changes)
         for name, raw in data.items():
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
@@ -676,14 +736,21 @@ def install(args):
     if updates and all(tray.owns(n) for n in updates) and previous.get("artcraft_search") == options["artcraft_search"]:
         apply_tray(dict(previous, file_preview=True, word_preview=True), options["compact_tray"], data)
         return
-    if (updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {WORD_PREVIEW}
+    if (updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {WORD_PREVIEW} | xremap.FILES
             and previous.get("compact_tray") == options["compact_tray"]):
         snapshot = capture(updates)
         active = dict(previous, **options, latest=snapshot, complete=False,
-                      managed=sorted(set(previous["managed"]) | updates.keys()))
-        save_json(ACTIVE, active)
+                      managed=sorted((set(previous["managed"]) | updates.keys()) - changes.keys()))
+        stage_install(previous, active)
         for name, raw in updates.items():
-            write(safe_path(name), raw, 0o644)
+            if name in xremap.FILES and not old_remap:
+                continue  # already started by stage_install
+            if raw is None:
+                safe_path(name).unlink(missing_ok=True)
+            else:
+                write(safe_path(name), raw, 0o644)
+        if old_remap and updates.keys() & xremap.FILES:
+            xremap.configure(old_remap, remap)
         if WORD_PREVIEW in updates:
             print("Sushi cargará el complemento de WordCraft al volver a iniciarse.")
         if artcraft.SEARCH_FILES.intersection(updates):
@@ -703,7 +770,7 @@ def install(args):
     if args.artcraft_launcher:
         active["added_artcraft_pin"] = previous.get("added_artcraft_pin", False) or not any(
             item.removeprefix("applications:") == artcraft.APP for item in favorites())
-    save_json(ACTIVE, active)
+    stage_install(previous, active)
     for name, raw in changes.items():
         path = safe_path(name)
         if raw is None:
@@ -727,6 +794,8 @@ def install(args):
     appearance(mode)
     print("Configurando KWin y atajos…", flush=True)
     configure_kwin(keys)
+    if old_remap:
+        xremap.configure(old_remap, remap)
     touchpad.configure(input_file, groups)
     print("Configurando favoritos y panel…", flush=True)
     pins = pin_apps(cfg, shelly=options["shelly"], launcher=args.artcraft_launcher, previous=previous)
@@ -745,6 +814,8 @@ def main():
     add = commands.add_parser("install")
     add.add_argument("--profile", choices=("base", "surface-go3", "huawei-d14"), default="base")
     add.add_argument("--native", action="store_true", help="Usar Inicio de KDE (Kickoff)")
+    add.add_argument("--xremap", action=argparse.BooleanOptionalAction,
+                     help="Win+C/V según la aplicación (opcional, servicio de teclado con sudo). Conserva la elección.")
     add.add_argument("--shelly", action=argparse.BooleanOptionalAction,
                      help="Integrar Shelly como tienda (por defecto, si está instalado o en pacman)")
     add.add_argument("--artcraft-launcher", action=argparse.BooleanOptionalAction, default=True,

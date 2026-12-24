@@ -1,0 +1,18 @@
+[Unit]
+Description=Plasma W11: active window for copy and paste
+PartOf=graphical-session.target
+After=plasma-kwin_wayland.service
+ConditionEnvironment=XDG_SESSION_TYPE=wayland
+
+[Service]
+Type=exec
+RuntimeDirectory=plasma-w11-xremap
+RuntimeDirectoryMode=0700
+Environment=TMPDIR=%t/plasma-w11-xremap
+Environment=RUST_LOG=warn
+UMask=0077
+ExecStart=@BINARY@ --bridge --desktop=kde --no-window-logging --allow-launch=false
+ExecStopPost=-/usr/bin/rm -f /run/xremap/%U/xremap.sock
+NoNewPrivileges=yes
+Restart=always
+RestartSec=3

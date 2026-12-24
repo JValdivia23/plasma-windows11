@@ -2,7 +2,7 @@
 from gi.repository import Gio, GLib
 
 META, SHIFT, CTRL, ALT = 0x10000000, 0x02000000, 0x04000000, 0x08000000
-ESC, TAB, F4 = 0x01000000, 0x01000001, 0x01000033
+ESC, TAB, INSERT, F4 = 0x01000000, 0x01000001, 0x01000006, 0x01000033
 HOME, END, LEFT, UP, RIGHT, DOWN = range(0x01000010, 0x01000016)
 FILES = "org.gnome.Nautilus.desktop"
 SNIP = "plasma-w11-snip.desktop"
@@ -69,6 +69,19 @@ class Shortcuts:
             unexpected = self.owners(key) - {old, new}
             if unexpected:
                 raise RuntimeError(f"Conflicto: {new} ocuparía un atajo de {unexpected}")
+
+    def check_clipboard(self):
+        # xremap translates these before KGlobalAccel. Leave Klipper's binding
+        # in place for keyboards without the remap and when the bridge is off.
+        klipper = {(app, "show-on-mouse-pos") for app in ("plasmashell", "klipper", "org.kde.klipper")}
+        for label, key in (("Win+C", META | ord("C")), ("Win+V", META | ord("V")),
+                           ("Ctrl+Insert", CTRL | INSERT), ("Ctrl+V", CTRL | ord("V")),
+                           ("Ctrl+Mayús+C", CTRL | SHIFT | ord("C")), ("Ctrl+Mayús+V", CTRL | SHIFT | ord("V"))):
+            owners = self.owners(key)
+            if label == "Win+V":
+                owners -= klipper
+            if owners:
+                raise RuntimeError(f"Conflicto con xremap: {label} pertenece a {sorted(owners)}")
 
     def check_file_keys(self):
         for label, key in FILE_KEYS.items():

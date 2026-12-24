@@ -1,5 +1,5 @@
 """Per-user snapshots; never copy the activity database or unrelated documents."""
-from contextlib import closing, ExitStack
+from contextlib import closing, contextmanager, ExitStack
 from datetime import datetime
 from hashlib import sha256
 import json
@@ -15,6 +15,7 @@ import battery
 import store
 import touchpad
 import tray
+import xremap
 
 HOME = Path.home()
 STATE = HOME / ".local/state/plasma-windows11"
@@ -146,14 +147,52 @@ def restore_plan(original, snapshot=None):
     raise ValueError("La copia solicitada no pertenece a la instalación activa.")
 
 
+@contextmanager
+def restore_keyboard(current, target, recovery):
+    """Restore the service and the user's bridge together while Plasma is closed."""
+    if current:
+        xremap.remove_system(current)
+    started = False
+    try:
+        if target:
+            xremap.enable_system(target)
+            started = True
+        yield
+    except (Exception, KeyboardInterrupt):
+        if started:
+            xremap.remove_system(target)
+        if current:
+            xremap.enable_system(current)
+        for name in xremap.FILES:
+            saved = recovery / "home" / name
+            if saved.exists():
+                write(safe_path(name), saved.read_bytes(), saved.stat().st_mode & 0o777)
+            else:
+                safe_path(name).unlink(missing_ok=True)
+        raise
+
+
 def restore(original, dry_run, snapshot=None):
     root, files, manifest = restore_plan(original, snapshot)
     # These updates leave the user's application favorites alone.
     partial = all(n in (battery.LAYOUT, touchpad.FILE, WORD_PREVIEW) or battery.owns(n) or tray.owns(n)
-                  or n in SEARCH_UI or n in artcraft.SEARCH_FILES
+                  or n in SEARCH_UI or n in artcraft.SEARCH_FILES or n in xremap.FILES
                   for n in files)
     count = "1 ruta" if len(files) == 1 else f"{len(files)} rutas"
     print(f"Restauración: {root} · {count}" + ("" if partial else " y favoritos globales"))
+    current = read_json(ACTIVE).get("xremap")
+    target = (manifest["previous"] or {}).get("xremap")
+    if current != target:
+        if not xremap.FILES <= files.keys():
+            raise RuntimeError("Faltan las unidades de xremap en la copia.")
+        paths = xremap.installed_files(current or target)
+        if not current:
+            if paths or any(safe_path(name).exists() for name in xremap.FILES):
+                raise RuntimeError("Ya existe una configuración de xremap ajena al perfil.")
+            xremap.check_available()
+        if target:
+            xremap.validate(target)
+        print("xremap:", "reactivar" if target else "retirar", "el servicio de teclado (sudo).")
     if dry_run:
         return
     for proc in ("plasmashell", "kwin_wayland", "kwin_x11", "kactivitymanage", "kglobalacceld"):
@@ -161,8 +200,10 @@ def restore(original, dry_run, snapshot=None):
                           stdout=subprocess.DEVNULL).returncode == 0:
             raise RuntimeError("Cierra la sesión gráfica y ejecuta la restauración desde una TTY.")
     # Keep a separate recovery copy of everything about to be overwritten.
-    capture(files, touchpad_groups=files.get(touchpad.FILE, ()))
+    recovery = capture(files, touchpad_groups=files.get(touchpad.FILE, ()))
     with ExitStack() as stack:
+        if current != target:
+            stack.enter_context(restore_keyboard(current, target, STATE / "snapshots" / recovery))
         if not partial:
             db = stack.enter_context(closing(sqlite3.connect(DATABASE.as_uri() + "?mode=rw", uri=True)))
             stack.enter_context(db)
@@ -187,11 +228,14 @@ def restore(original, dry_run, snapshot=None):
                         except OSError:
                             break
                         parent = parent.parent
-    if manifest["previous"]:
-        save_json(ACTIVE, manifest["previous"])
-    else:
-        ACTIVE.unlink()
-    if ".local/share/systemd/user/plasma-w11-ksplash.path" in files and shutil.which("systemctl"):
+        if not partial:
+            db.commit()
+        if manifest["previous"]:
+            save_json(ACTIVE, manifest["previous"])
+        else:
+            ACTIVE.unlink()
+    units = {".local/share/systemd/user/plasma-w11-ksplash.path"} | xremap.FILES
+    if files.keys() & units and shutil.which("systemctl"):
         if subprocess.run(["systemctl", "--user", "daemon-reload"]).returncode:
             print("Recarga las unidades de usuario al iniciar sesión: systemctl --user daemon-reload")
     print("Configuración restaurada. Se conservan los paquetes y las copias de seguridad.")

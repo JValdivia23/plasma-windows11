@@ -18,6 +18,7 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 |---|---|
 | `Win` y escribir | Inicio. Busca «explorador», «configuracion», «recortes», «bloc de notas» o «administrador de tareas». |
 | `Win` y escribir `wor`, `exc` o `powerp` | Buscar WordCraft, GridCraft o DeckCraft. Si falta la aplicación, aparece la opción de instalarla desde ArtCraft Launcher. |
+| `Win+C` · `Win+V` | Copiar · pegar con [xremap](#copiar-y-pegar-con-xremap) activado. |
 | `Win+E` · `Win+1` · `Win+2` | Abrir Nautilus · activar Archivos · activar el navegador predeterminado. |
 | `Win+3` | Abrir la Tienda (Shelly) cuando está integrada y se conservan los atajos numéricos de Plasma. |
 | `Win+I` · `Win+R` · `Win+S` | Preferencias del sistema · ejecutar con KRunner · buscar con KRunner. |
@@ -31,7 +32,39 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 | `Win+D` y luego `Alt+F4` | En el escritorio, mostrar el menú de energía y sesión de KDE. `Esc` cancela. |
 | `Ctrl+Alt+Supr` | Acceso de sesión de KDE si se conservan sus atajos de fábrica. |
 
-`Win` es `Meta` en KDE. Para fijar o quitar aplicaciones, usa el menú contextual de Inicio o de la barra. El extremo derecho de la barra muestra el escritorio. Los atajos nativos de bloqueo, portapapeles, cambio de salida de vídeo y escritorios se conservan.
+`Win` es `Meta` en KDE y también se conoce como `Super`. Para fijar o quitar aplicaciones, usa el menú contextual de Inicio o de la barra. El extremo derecho de la barra muestra el escritorio. Los atajos nativos de bloqueo, cambio de salida de vídeo y escritorios se conservan.
+
+### Copiar y pegar con xremap
+
+En los tres perfiles puedes activar `Win+C` y `Win+V` para el teclado físico. De forma predeterminada están desactivados. Usa tu perfil y las mismas opciones de instalación que antes:
+
+```sh
+./install.sh --profile base --xremap --dry-run
+./install.sh --profile base --xremap --install-deps
+./verify.sh
+```
+
+**`Ctrl+C` sigue disponible para interrumpir un proceso.** Al pulsar `Win+C`, xremap evita enviar `Ctrl+C` incluso si la aplicación es desconocida. Las [reglas](../desktop/xremap/clipboard.toml) usan la clase de la ventana activa de KWin (`resourceClass`). Solo se traducen estas dos combinaciones exactas:
+
+| Ventana activa | `Win+C` envía | `Win+V` envía |
+|---|---|---|
+| Konsole, Yakuake, Ghostty y terminales VTE reconocidas como GNOME Terminal, Consola, Ptyxis y Tilix | `Ctrl+Insert` | `Ctrl+Mayús+V` |
+| kitty, Alacritty, WezTerm y foot | `Ctrl+Mayús+C` | `Ctrl+Mayús+V` |
+| Nautilus, editores, navegadores y otras ventanas con clase | `Ctrl+Insert` | `Ctrl+V` |
+| Sin clase o sin conexión con el puente de Plasma | `Win+C` | `Win+V` |
+
+`Ctrl+Insert` es el atajo alternativo de copia en KDE y Nautilus. Algunas aplicaciones solo admiten `Ctrl+C`. KWin identifica la ventana completa: un terminal integrado en un editor o navegador recibe los atajos de esa ventana. Si has personalizado los atajos de tu terminal, comprueba en particular que `Ctrl+Mayús+C` esté asignado a copiar antes de usarlo con procesos importantes.
+
+Con xremap, abre el historial en **Bandeja → Portapapeles**. Klipper conserva su asignación en KDE: xremap traduce `Win+V` antes de que llegue a Plasma. Para recuperar el acceso por teclado, ejecuta `./install.sh --profile base --no-xremap` con tu perfil y opciones. Al actualizar sin ninguna de las dos opciones se mantiene tu elección. Si solo cambia xremap, se conservan el panel y los favoritos.
+
+**Instalación y permisos.** Se necesita systemd, `acl` y xremap con los módulos KDE y Socket. Se comprueba `/usr/bin/xremap` si existe. Si falta, `--install-deps` descarga [xremap full 0.15.21](https://github.com/xremap/xremap/releases/tag/v0.15.21) para `x86_64` o `aarch64`, verifica el tamaño del ZIP y las sumas SHA-256 del ZIP y del ejecutable, y lo instala en `/usr/local/lib/plasma-w11-xremap-0.15.21`. No se modifica la configuración personal de xremap. Si ya está en ejecución otra instancia o hay un conflicto de atajos, el instalador se detiene.
+
+- `plasma-w11-xremap.service` requiere `sudo` para instalarse y retirarse. Lee los teclados físicos y emite eventos a través de `/dev/uinput`. Arranca con el gestor de usuario de la cuenta elegida, incluso si entras por consola. Solo admite una cuenta por equipo. La cuenta temporal del servicio recibe acceso al grupo `input` y un permiso temporal sobre `/dev/uinput`. Tu cuenta conserva sus grupos.
+- `plasma-w11-xremap-bridge.service` se inicia en Plasma Wayland con tu usuario y comunica la ventana activa por un socket local restringido. Ambos procesos desactivan el registro de ventanas y la ejecución de comandos desde las reglas. El servicio usa `/etc/plasma-w11-xremap.toml`.
+
+**Prueba con teclado físico en Plasma.** Copia y pega un texto corto en KWrite. En Konsole ejecuta `sleep 60`, selecciona parte del texto visible y pulsa `Win+C`. Repite sin selección: el proceso debe seguir activo en ambos casos. Usa el `Ctrl+C` físico para detenerlo. Comprueba que `Win+V` pega el texto, que al soltar `Win` después de copiar o pegar no se abre Inicio y que `Win` por sí sola sigue abriéndolo. Repite tras volver a iniciar sesión. Para diagnosticar un fallo, consulta `systemctl status plasma-w11-xremap.service` y `systemctl --user status plasma-w11-xremap-bridge.service`.
+
+Si se reinicia el servicio de teclado durante la sesión, se vuelve a crear el directorio del socket. Ejecuta `systemctl --user restart plasma-w11-xremap-bridge.service` para que el puente se conecte de nuevo.
 
 ### Vista previa y selección en Archivos
 
@@ -149,7 +182,7 @@ cd ~/Projects/plasma-windows11
 ./verify.sh
 ```
 
-`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, `sushi`, ArtCraft Launcher y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados y, solo para ArtCraft Launcher si falta en ellos, la descarga verificada descrita arriba. El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
+`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, `sushi`, ArtCraft Launcher y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados y la descarga verificada de ArtCraft Launcher si falta en ellos. Con `--xremap` se añaden las [dependencias del teclado](#copiar-y-pegar-con-xremap). El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
 
 **Fondos.** En una instalación nueva sin `--wallpaper`, se usa `sky`, incluido en el proyecto. `--wallpaper bloom` añade el par original de 3840 × 2400 de Microsoft para uso local. La primera vez descarga unos 3 MB de la revisión indicada en [la referencia](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern). Para instalar sin conexión, añade `--bloom-dir /ruta/a/carpeta` con esas mismas imágenes como `light.jpg` y `dark.jpg`. Se validan por SHA-256 antes de modificar el escritorio. Si ya están instaladas se reutilizan. Las vistas previas se generan localmente a partir del fondo y los iconos, sin capturar el escritorio.
 
@@ -188,6 +221,8 @@ Cada aplicación del instalador guarda los archivos de usuario afectados, su est
    `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de bandeja, batería, desplazamiento, vista previa de Word o búsqueda de ArtCraft conservan los favoritos globales. La restauración de la bandeja recupera el archivo completo de distribución de Plasma; para cambiar solo la vista en la sesión abierta, usa `./tray.sh --stock`. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
 4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
 
+Si cambia la elección de xremap, la restauración solicita `sudo` para retirar o reactivar el servicio de teclado. Una actualización exclusiva de xremap conserva los favoritos. Al desactivar la función o desinstalar el perfil, se retiran las unidades y las reglas del perfil. El ejecutable queda disponible para restaurar una copia sin descargarlo otra vez.
+
 La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs, Sushi, Shelly, ArtCraft Launcher y las aplicaciones elegidas en ArtCraft. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
 
 ## Pruebas y procedencia
@@ -199,6 +234,8 @@ node tests/energy.js
 ```
 
 Las pruebas de Python usan archivos y una base de datos temporales. Incluyen clasificación clara/oscura, contraste de selección, integridad de Bloom, vistas previas, cambio de indicador y restauración de versiones anteriores. Las pruebas de Node evalúan el tamaño y el centrado de Inicio y los cálculos de energía con datos simulados. `./verify.sh` comprueba los dos temas, la variante activa, el fondo adaptable, la sesión, el panel, la batería cuando corresponda, Nautilus, los archivos instalados, KWin y los atajos. Funciona sin descargar archivos. La prueba física con teclado, dedos y rotación se realiza aparte.
+
+Las pruebas de xremap cubren las reglas por aplicación, los conflictos con atajos globales, la integridad de la descarga, los errores de arranque y la restauración con servicios simulados. Con la función activada, `./verify.sh` comprueba además el ejecutable, las reglas, las unidades, el socket y la carga del script de KWin. La prueba física de estos atajos en Plasma está pendiente.
 
 Con Sushi 51 en la sesión gráfica, `gjs -m tests/wordcraft.js` prueba el complemento sin abrir ventanas. Si encuentra el conversor, genera un DOCX de muestra, comprueba que el visor PDF de Sushi recibe las páginas y elimina la muestra. También admite rutas a documentos de prueba como argumentos. El complemento usa la API de extensiones 1 y el módulo PDF interno de Sushi 51: repite la prueba al actualizar Sushi. Si falta WordCraft, comprueba que el complemento deje libres los formatos de Word.
 

@@ -1,0 +1,28 @@
+# Match KWin resourceClass. Never synthesize plain Ctrl+C, even for a GUI:
+# the focused window can change and it may contain an embedded terminal.
+[[keymap]]
+name = "Konsole, Ghostty and VTE terminals"
+exact_match = true
+# In some terminals an unhandled Ctrl+Shift+C can reach the shell as ^C.
+application.only = [
+  '/(?i)^((org\.kde\.)?(konsole|yakuake)|(com\.mitchellh\.)?ghostty)$/',
+  '/(?i)^(xfce4-terminal|tilix|com\.gexperts\.tilix|dev\.blackbox\.BlackBox)$/',
+  '/(?i)^(gnome-terminal(-server)?|org\.gnome\.(terminal|console|ptyxis)|kgx|ptyxis)$/',
+]
+remap = { Super-c = "Ctrl-Insert", Super-v = "Ctrl-Shift-v" }
+
+[[keymap]]
+name = "Terminals with a dedicated Ctrl+Shift+C binding"
+exact_match = true
+application.only = [
+  '/(?i)^(kitty|alacritty|org\.alacritty\.alacritty)$/',
+  '/(?i)^(wezterm(gui)?|org\.wezfurlong\.wezterm|foot(client)?)$/',
+]
+remap = { Super-c = "Ctrl-Shift-c", Super-v = "Ctrl-Shift-v" }
+
+# First match wins. If there is no class or bridge, leave the keys alone.
+[[keymap]]
+name = "Other windows"
+exact_match = true
+application.only = ['/^.+$/']
+remap = { Super-c = "Ctrl-Insert", Super-v = "Ctrl-v" }
