@@ -112,9 +112,11 @@ Click the arrow to open **Status and Notifications**:
 - **At the top**, you’ll find Notifications, Input Method, Weather, Disks & Devices, Display Configuration, and KDE Connect when available.
 - **Below the divider**, **More controls and apps** includes Bluetooth, Brightness and Color, Clipboard, and app icons such as ArtCraft Launcher and Cachy-Update. New apps that use the system tray appear here.
 
-Tap or click a control to open it. Press and hold or right-click to see its actions. You can also use the arrow keys, `Enter`, and `Esc`. Both sections scroll together. The list adapts to the components you have enabled.
+To close the popup, click outside it, press `Esc`, or click the arrow again. To leave it open when switching windows, click the **Keep Open** pin. The compact tray starts unpinned, including on the first update from an older version. Later updates respect your choice.
 
-If the profile is already installed, preview the update with `./tray.sh --dry-run` and apply it in your current session with `./tray.sh`. Run `./tray.sh --stock` to restore Plasma’s original layout and visibility preferences. Profile updates preserve your choice. You can manage the expanded battery indicator separately.
+Tap or click a control to open it. Press and hold or right-click to see its actions. You can also use the arrow keys and `Enter`. Both sections scroll together. The list adapts to the components you have enabled.
+
+If the profile is already installed, preview the update with `./tray.sh --dry-run` and apply it in your current session with `./tray.sh`. Run `./tray.sh --stock` to restore Plasma’s layout, visibility preferences, and previous pin setting. Profile updates preserve your choice of tray. You can manage the expanded battery indicator separately.
 
 The per-user component `org.plasmaw11.tray` arranges the views and reuses the native tray’s controls, menus, and colors. It relies on the internal structure of horizontal panels in Plasma 6.8. If that structure changes and the component can’t recognize the views, it keeps KDE’s layout. Check the result with `./verify.sh` after updating Plasma.
 
@@ -272,7 +274,7 @@ ArtCraft tests cover full and minimal installations, package integrity, pinning 
 
 The translation test checks battery labels and tooltips for `es_ES`, `es_MX`, `es_CO`, `es_PE`, and `es_AR`. When Qt Quick Test and the Plasma 6.8 modules are available, Python also loads the QML component offscreen with regional formats for Spain and Mexico. It uses `localedef` in a temporary directory and simulated data, without connecting to the session or the actual battery.
 
-System tray tests check ordering, state changes, keyboard access, scrolling with many apps, simulated privacy indicators, and restoring KDE’s views. Qt Quick Test runs the isolated view in English and Spanish. To regenerate the translation, run `msgfmt --check-format -o desktop/tray-es.mo desktop/tray-es.po`.
+System tray tests check ordering, state changes, keyboard access, scrolling with many apps, simulated privacy indicators, and restoring KDE’s views. Qt Quick Test runs the isolated view in English and Spanish and checks that clicking outside, clicking the arrow, and pressing `Esc` close the popup. To regenerate the translation, run `msgfmt --check-format -o desktop/tray-es.mo desktop/tray-es.po`.
 
 ### Components
 

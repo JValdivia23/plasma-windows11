@@ -50,7 +50,42 @@ Item {
             model: initial
             delegate: loader
         }
-        Item { id: expander; Layout.column: 1; implicitWidth: 22; implicitHeight: 22 }
+        MouseArea {
+            id: expander
+            Layout.column: 1
+            implicitWidth: 22
+            implicitHeight: 22
+            onClicked: dialog.visible = !dialog.visible
+        }
+    }
+    // Use Plasma's native window and the same pin binding as its system tray.
+    PlasmaCore.AppletPopup {
+        id: dialog
+        property bool pinned: false
+        visible: false
+        visualParent: expander
+        hideOnWindowDeactivate: !pinned
+        onVisibleChanged: if (visible) {
+            requestActivate();
+            popup.forceActiveFocus();
+        }
+        mainItem: Item {
+            implicitWidth: host.width
+            implicitHeight: host.height
+            Keys.onEscapePressed: dialog.hide()
+        }
+    }
+    Window {
+        id: outside
+        transientParent: null
+        width: 100
+        height: 100
+        MouseArea {
+            id: surface
+            anchors.fill: parent
+            // The offscreen platform has no window manager to transfer focus.
+            onClicked: outside.requestActivate()
+        }
     }
     GridView {
         id: popup
@@ -88,6 +123,44 @@ Item {
             add("org.kde.plasma.notifications", "Plasmoid", hidden);
             add("org.kde.plasma.cameraindicator", "Plasmoid", disabled);
             add("org.plasmaw11.tray", "Plasmoid", disabled);
+        }
+        function test_popup_dismissal() {
+            const controller = createTemporaryObject(compact, host);
+            tryCompare(popup, "count", 1);
+            popup.parent = dialog.mainItem;
+            outside.show();
+            try {
+                tryCompare(outside, "active", true);
+                mouseClick(expander);
+                tryCompare(popup, "activeFocus", true);
+                mouseClick(popup.itemAtIndex(0));
+                verify(dialog.visible);
+                mouseClick(surface);
+                tryCompare(dialog, "visible", false);
+
+                mouseClick(expander);
+                tryCompare(popup, "activeFocus", true);
+                const lower = popup.footerItem.children.find(item => item instanceof GridView);
+                lower.forceActiveFocus();
+                tryCompare(lower, "activeFocus", true);
+                keyClick(Qt.Key_Escape);
+                tryCompare(dialog, "visible", false);
+
+                dialog.pinned = true;
+                mouseClick(expander);
+                tryCompare(popup, "activeFocus", true);
+                mouseClick(surface);
+                tryCompare(outside, "active", true);
+                verify(dialog.visible);
+                mouseClick(expander);
+                tryCompare(dialog, "visible", false);
+            } finally {
+                dialog.hide();
+                dialog.pinned = false;
+                outside.hide();
+                popup.parent = host;
+                host.Window.window.requestActivate();
+            }
         }
         function test_panel_heights() {
             const controller = createTemporaryObject(compact, host);

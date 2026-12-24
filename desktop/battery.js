@@ -8,6 +8,10 @@
     const tray = trays[0];
     const result = { entries: {} };
     tray.currentConfigGroup = ["General"];
+    result.pin = tray.readConfig("pin", false) === true;
+    if (changes.pin && result.pin !== changes.pin.before) {
+        throw new Error("Tray configuration changed: pin");
+    }
     for (const key of ["knownItems", "shownItems", "hiddenItems", "extraItems"]) {
         const items = String(tray.readConfig(key, "")).split(",").filter(Boolean);
         if (changes[key] && items.join(",") !== changes[key].before.join(",")) {

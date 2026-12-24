@@ -149,7 +149,8 @@ class StoreTests(unittest.TestCase):
         self.pending = self.enterContext(patch("profile.touchpad.pending", return_value=[]))
         self.preview = self.enterContext(patch("profile.verify_preview"))
         self.enterContext(patch("profile.battery.initial_mode", return_value=None))
-        self.tray_switch = self.enterContext(patch("profile.tray.switch"))
+        self.tray_switch = self.enterContext(patch(
+            "profile.tray.switch", side_effect=lambda shell, compact, **kw: False if compact else None))
         self.enterContext(patch("profile.splash_settings", return_value={"splash": "None", "guard_splash": False}))
         self.enterContext(patch("profile.theme_mode", return_value="dark"))
         self.enterContext(patch("profile.themes.previews", return_value={"preview.png": b"preview"}))
@@ -522,6 +523,7 @@ class StoreTests(unittest.TestCase):
         profile.install(args)
         previous = json.loads(active.read_bytes())
         self.assertTrue(previous.pop("compact_tray"))
+        previous.pop("stock_tray_pin")
         package = {name for name in previous["managed"] if profile.tray.owns(name)}
         self.assertIn(".local/share/" + profile.tray.CATALOG, package)
         for name in package:
@@ -540,7 +542,7 @@ class StoreTests(unittest.TestCase):
         args.dry_run = False
         profile.install(args)
         profile.install(args)
-        self.tray_switch.assert_called_once_with(profile.shell, True, updating=False)
+        self.tray_switch.assert_called_once_with(profile.shell, True, updating=False, stock_pin=None)
         panel.assert_called_once()
         self.assertEqual(set(backups.restore_plan(False)[1]), package | {profile.battery.LAYOUT})
         layout.write_bytes(b"new")
@@ -572,6 +574,53 @@ class StoreTests(unittest.TestCase):
         self.assertTrue(current["complete"])
         self.assertFalse(current["compact_tray"])
         self.assertEqual(backups.restore_plan(False)[2]["previous"], previous)
+
+    def test_existing_compact_tray_migrates_once_without_reapplying_the_panel(self):
+        args, active, ui, _, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        previous = backups.read_json(active)
+        previous.pop("stock_tray_pin")
+        backups.save_json(active, previous)
+        self.tray_switch.reset_mock()
+        self.tray_switch.side_effect = [True, None]
+        current = {"extraItems": [profile.tray.ID], "entries": {profile.tray.ID: {"ready": True}}, "pin": True}
+        with patch("profile.battery.tray", return_value=current):
+            profile.update_tray(Namespace(stock=False, dry_run=True))
+            self.tray_switch.assert_not_called()
+            self.assertEqual(backups.read_json(active), previous)
+            profile.install(args)
+            migrated = backups.read_json(active)
+            self.assertIs(migrated["stock_tray_pin"], True)
+            self.assertEqual(set(backups.restore_plan(False)[1]), {profile.battery.LAYOUT})
+            # A user can pin it again. Neither update path should reset that choice.
+            profile.install(args)
+            profile.update_tray(Namespace(stock=False, dry_run=False))
+            self.tray_switch.assert_called_once_with(profile.shell, True, updating=False, stock_pin=None)
+            self.assertEqual(backups.read_json(active), migrated)
+            profile.update_tray(Namespace(stock=True, dry_run=False))
+            self.tray_switch.assert_called_with(profile.shell, False, updating=False, stock_pin=True)
+            self.assertIsNone(backups.read_json(active)["stock_tray_pin"])
+        panel.assert_called_once()
+
+    def test_unpinned_compact_tray_upgrade_keeps_the_last_restore_point(self):
+        args, active, ui, _, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        previous = backups.read_json(active)
+        previous.pop("stock_tray_pin")
+        backups.save_json(active, previous)
+        self.tray_switch.reset_mock()
+        current = {"extraItems": [profile.tray.ID], "entries": {profile.tray.ID: {"ready": True}}, "pin": False}
+        with patch("profile.battery.tray", return_value=current):
+            profile.update_tray(Namespace(stock=False, dry_run=False))
+            self.assertEqual(backups.read_json(active), dict(previous, stock_tray_pin=False))
+            current["pin"] = True
+            profile.update_tray(Namespace(stock=False, dry_run=False))
+            self.tray_switch.assert_not_called()
+        panel.assert_called_once()
 
     def test_install_repeat_disable_and_restore(self):
         args, active, ui, proc, panel = self.simulated_session()

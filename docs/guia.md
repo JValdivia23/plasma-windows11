@@ -112,9 +112,11 @@ Pulsa la flecha para abrir **Estado y notificaciones** (*Status and Notification
 - **Arriba** se mantienen Notificaciones, Método de entrada, Clima, Discos y dispositivos, Configuración de pantalla y KDE Connect cuando están disponibles.
 - **Debajo de la línea**, en **Más controles y aplicaciones** (*More controls and apps*), aparecen Bluetooth, Brillo y color, Portapapeles y los iconos de aplicaciones como ArtCraft Launcher y Cachy-Update. Las aplicaciones nuevas que usen la bandeja aparecen aquí.
 
-Usa un toque o clic para abrir un control, o una pulsación prolongada o clic derecho para ver sus acciones. Puedes usar las flechas, `Intro` y `Esc`. Las dos secciones se desplazan juntas. La lista se adapta a los componentes que estén habilitados.
+Para cerrar el menú, haz clic fuera, pulsa `Esc` o vuelve a pulsar la flecha. Si quieres dejarlo abierto al cambiar de ventana, activa la chincheta **Mantener abierto**. La bandeja compacta empieza sin fijar, también al actualizar desde una versión anterior. Las siguientes actualizaciones respetan tu elección.
 
-En un perfil ya instalado, `./tray.sh --dry-run` simula la actualización y `./tray.sh` la aplica en la sesión abierta. `./tray.sh --stock` recupera la distribución original de Plasma y sus preferencias de visibilidad. La elección se mantiene al actualizar el perfil. El indicador ampliado de batería se gestiona por separado.
+Toca un control o haz clic para abrirlo. Mantén pulsado o haz clic derecho para ver sus acciones. También puedes usar las flechas y `Intro`. Las dos secciones se desplazan juntas. La lista se adapta a los componentes que estén habilitados.
+
+En un perfil ya instalado, `./tray.sh --dry-run` simula la actualización y `./tray.sh` la aplica en la sesión abierta. `./tray.sh --stock` recupera la distribución de Plasma, las preferencias de visibilidad y el estado anterior de la chincheta. Al actualizar el perfil se conserva la bandeja elegida. El indicador ampliado de batería se gestiona por separado.
 
 El componente de usuario `org.plasmaw11.tray` organiza las vistas y reutiliza los controles, menús y colores de la bandeja nativa. Depende de la estructura interna de los paneles horizontales de Plasma 6.8. Si cambia esa estructura y el componente no reconoce las vistas, conserva la distribución de KDE. Comprueba el resultado con `./verify.sh` tras actualizar Plasma.
 
@@ -272,7 +274,7 @@ Las pruebas de ArtCraft cubren las instalaciones completa y mínima, la integrid
 
 La prueba de traducciones comprueba las etiquetas y las ayudas de la batería para `es_ES`, `es_MX`, `es_CO`, `es_PE` y `es_AR`. Cuando están disponibles Qt Quick Test y los módulos de Plasma 6.8, Python también abre el componente QML fuera de pantalla con formatos de España y México. Usa `localedef` en una carpeta temporal y datos simulados, sin conectarse a la sesión ni a la batería real.
 
-Las pruebas de la bandeja comprueban el orden, los cambios de estado, el acceso con teclado, el desplazamiento con muchas aplicaciones, los indicadores de privacidad simulados y la recuperación de las vistas de KDE. Qt Quick Test ejecuta la vista aislada en inglés y español. Para regenerar la traducción: `msgfmt --check-format -o desktop/tray-es.mo desktop/tray-es.po`.
+Las pruebas de la bandeja comprueban el orden, los cambios de estado, el acceso con teclado, el desplazamiento con muchas aplicaciones, los indicadores de privacidad simulados y la recuperación de las vistas de KDE. Qt Quick Test ejecuta la vista aislada en inglés y español y comprueba el cierre con un clic fuera, la flecha y `Esc`. Para regenerar la traducción: `msgfmt --check-format -o desktop/tray-es.mo desktop/tray-es.po`.
 
 ### Componentes
 

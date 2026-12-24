@@ -450,7 +450,11 @@ def verify(active):
         print("Batería:", "detalles de energía" if active["battery"] == "extended" else "KDE original")
     if "compact_tray" in active:
         tray.check(current, active["compact_tray"])
-        print("Bandeja:", "compacta · red, volumen y batería" if active["compact_tray"] else "KDE original")
+        if active["compact_tray"]:
+            print("Bandeja: compacta · red, volumen y batería ·",
+                  "Mantener abierto" if current["pin"] else "cierre al hacer clic fuera")
+        else:
+            print("Bandeja: KDE original")
     print(f"OK · {active['profile']} · Windows 11 {mode.title()} · {wallpaper.title()} adaptable"
           f" · panel {panel['height']} px · Nautilus · KWin · atajos")
 
@@ -536,18 +540,36 @@ def update_battery(args):
     print("OK · Batería", mode)
 
 
+def describe_tray(previous, compact):
+    print("Bandeja:", "compacta" if compact else "KDE original")
+    if compact and previous.get("stock_tray_pin") is None:
+        print("Al hacer clic fuera se cerrará la bandeja. Puedes fijarla con «Mantener abierto».")
+
+
+def switch_tray(previous, active, *, updating):
+    active["stock_tray_pin"] = tray.switch(
+        shell, active["compact_tray"], updating=updating, stock_pin=previous.get("stock_tray_pin"))
+
+
 def apply_tray(previous, compact, data, *, dry_run=False):
     additions = {name: raw for name, raw in data.items() if tray.owns(name)}
     validate_files(additions, previous)
     updates = {n: raw for n, raw in additions.items()
                if not safe_path(n).is_file() or safe_path(n).read_bytes() != raw}
-    print("Bandeja:", "compacta" if compact else "KDE original", "· Solo se modificará la bandeja.")
+    print("Solo se modificará la bandeja.")
     if dry_run:
         return
-    if (not updates and previous.get("compact_tray") == compact
-            and tray.ready(battery.tray(shell), compact)):
-        print("Sin cambios.")
-        return
+    if not updates and previous.get("compact_tray") == compact:
+        current = battery.tray(shell)
+        migrate_pin = compact and previous.get("stock_tray_pin") is None
+        if tray.ready(current, compact) and (not migrate_pin or not current["pin"]):
+            if migrate_pin:
+                # Already unpinned: record the preference without replacing the restore point.
+                active = dict(previous, stock_tray_pin=False, revision=revision(data))
+                verify(active)
+                save_json(ACTIVE, active)
+            print("Sin cambios en la bandeja.")
+            return
     snapshot = capture(updates.keys() | {battery.LAYOUT}, layout=shell("dumpCurrentLayoutJS"))
     active = dict(previous, compact_tray=compact, latest=snapshot, revision=revision(data),
                   managed=sorted(set(previous["managed"]) | set(additions)), complete=False)
@@ -555,12 +577,13 @@ def apply_tray(previous, compact, data, *, dry_run=False):
     for name, raw in updates.items():
         write(safe_path(name), raw, 0o644)
     try:
-        tray.switch(shell, compact, updating=bool(updates) and "compact_tray" in previous)
+        switch_tray(previous, active, updating=bool(updates) and "compact_tray" in previous)
     except RuntimeError:
         # An unsupported tray must not strand an otherwise healthy profile
         # in an incomplete state. Keep the snapshot and allow a later retry.
         if compact and tray.ready(battery.tray(shell), False):
             active["compact_tray"] = False
+            active["stock_tray_pin"] = None
             verify(active)
             save_json(ACTIVE, dict(active, complete=True))
         raise
@@ -579,6 +602,7 @@ def update_tray(args):
         return
     active = dict(previous, compact_tray=not args.stock)
     data = payload(active, dry_run=args.dry_run)
+    describe_tray(previous, not args.stock)
     apply_tray(previous, not args.stock, data, dry_run=args.dry_run)
 
 
@@ -678,7 +702,7 @@ def install(args):
         print(f"Descarga oficial · {item.filename} · {item.size / 1e6:.1f} MB · verificación SHA-256")
     if options["battery"]:
         print("Batería:", options["battery"])
-    print("Bandeja:", "compacta" if options["compact_tray"] else "KDE original")
+    describe_tray(previous, options["compact_tray"])
     if missing:
         print("Paquetes necesarios:", ", ".join(missing))
     if missing or downloads or need_remap:
@@ -715,7 +739,10 @@ def install(args):
         return
     unchanged = (all(previous.get(k) == v for k, v in options.items()) and previous.get("complete")
                  and not args.reapply)
-    if unchanged:
+    # Older compact installations inherited Plasma's "Keep Open" preference,
+    # even when there are no new plasmoid files to deploy.
+    migrate_pin = previous.get("compact_tray") and previous.get("stock_tray_pin") is None
+    if unchanged and not migrate_pin:
         if groups:
             snapshot = capture([], touchpad_groups=groups)
             previous = dict(previous, latest=snapshot)
@@ -735,6 +762,11 @@ def install(args):
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
                 updates[name] = raw
+        if ((updates or migrate_pin) and all(tray.owns(n) for n in updates)
+                and previous.get("artcraft_search") == options["artcraft_search"]):
+            apply_tray(dict(previous, file_preview=True, office_preview=True, artcraft_apps=apps),
+                       options["compact_tray"], data)
+            return
         # A change to installer defaults also changes the revision. If the installed
         # files and desktop still verify, keep the user's layout and restore point.
         if (not updates and data.keys() <= set(previous["managed"])
@@ -744,13 +776,9 @@ def install(args):
             save_json(ACTIVE, active)
             print("Perfil verificado. Se conserva la configuración del escritorio.")
             return
-    if updates and all(tray.owns(n) for n in updates) and previous.get("artcraft_search") == options["artcraft_search"]:
-        apply_tray(dict(previous, file_preview=True, office_preview=True, artcraft_apps=apps),
-                   options["compact_tray"], data)
-        return
     if (updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {OFFICE_PREVIEW} | xremap.FILES
             and previous.get("compact_tray") == options["compact_tray"]):
-        snapshot = capture(updates)
+        snapshot = capture(updates.keys() | ({battery.LAYOUT} if migrate_pin else set()))
         active = dict(previous, **options, latest=snapshot, complete=False,
                       managed=sorted((set(previous["managed"]) | updates.keys()) - changes.keys()))
         active.pop("word_preview", None)
@@ -764,6 +792,8 @@ def install(args):
                 write(safe_path(name), raw, 0o644)
         if old_remap and updates.keys() & xremap.FILES:
             xremap.configure(old_remap, remap)
+        if migrate_pin:
+            switch_tray(previous, active, updating=False)
         if OFFICE_PREVIEW in updates:
             print("Sushi cargará el visor de ArtCraft al volver a iniciarse.")
         if artcraft.SEARCH_FILES.intersection(updates):
@@ -815,7 +845,7 @@ def install(args):
     configure_panel(cfg, args.native, pins, wallpaper)
     if options["battery"]:
         battery.configure(shell, options["battery"], updating=battery_updated)
-    tray.switch(shell, options["compact_tray"], updating=tray_updated and "compact_tray" in previous)
+    switch_tray(previous, active, updating=tray_updated and "compact_tray" in previous)
     verify(active)
     active["complete"] = True
     save_json(ACTIVE, active)

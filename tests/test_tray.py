@@ -18,7 +18,7 @@ import tray
 
 class CompactTrayTests(unittest.TestCase):
     def setUp(self):
-        self.state = {"knownItems": ["original"], "extraItems": ["sound", battery.DETAILS],
+        self.state = {"pin": False, "knownItems": ["original"], "extraItems": ["sound", battery.DETAILS],
                       "shownItems": ["app"], "hiddenItems": ["other"],
                       "entries": {battery.DETAILS: {"ready": True, "showPercentage": True}}}
         self.can_load = True
@@ -28,7 +28,7 @@ class CompactTrayTests(unittest.TestCase):
 
     def fake(self, shell, changes=None):
         for key, change in (changes or {}).items():
-            self.assertEqual(key, "extraItems")
+            self.assertIn(key, ("extraItems", "pin"))
             self.assertEqual(self.state[key], change["before"])
             self.state[key] = change["after"]
         if tray.ID in self.state["extraItems"]:
@@ -54,11 +54,42 @@ class CompactTrayTests(unittest.TestCase):
         tray.check(self.state, False)
 
     def test_unavailable_view_keeps_standard_tray(self):
+        self.state["pin"] = True
         original = deepcopy(self.state)
         self.can_load = False
         with self.assertRaises(RuntimeError):
             tray.switch(None, True)
         self.assertEqual(self.state, original)
+
+    def test_click_outside_by_default_and_restore_original_pin(self):
+        self.state["pin"] = True
+        original = deepcopy(self.state)
+        saved = tray.switch(None, True)
+        self.assertIs(saved, True)
+        self.assertIs(self.state["pin"], False)
+        self.assertIsNone(tray.switch(None, False, stock_pin=saved))
+        self.assertEqual(self.state, original)
+
+    def test_upgrade_unpins_once_and_later_respects_the_pushpin(self):
+        self.state["extraItems"].append(tray.ID)
+        self.state["pin"] = True
+        saved = tray.switch(None, True)
+        self.assertIs(saved, True)
+        self.assertIs(self.state["pin"], False)
+        self.notify.assert_not_called()
+        self.state["pin"] = True
+        tray.switch(None, True, stock_pin=saved)
+        tray.switch(None, True, stock_pin=saved, updating=True)
+        self.assertIs(self.state["pin"], True)
+
+    def test_unpinned_stock_setting_is_distinct_from_first_activation(self):
+        saved = tray.switch(None, True)
+        self.assertIs(saved, False)
+        self.state["pin"] = True
+        tray.switch(None, True, stock_pin=saved)
+        self.assertIs(self.state["pin"], True)
+        tray.switch(None, False, stock_pin=saved)
+        self.assertIs(self.state["pin"], False)
 
     def test_package(self):
         meta = json.loads((ROOT / "desktop/tray/metadata.json").read_bytes())
