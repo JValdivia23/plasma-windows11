@@ -37,6 +37,8 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 
 Abre **Archivos** (*Files*) con `Win+E`. Selecciona un archivo y pulsa `Espacio` para verlo con [GNOME Sushi](https://gitlab.gnome.org/GNOME/sushi). Usa `←` y `→` en la cuadrícula o `↑` y `↓` en la lista para pasar a otro archivo. `Espacio` o `Esc` cierran la vista previa. Si hay varios archivos seleccionados, se muestra el primero. Al escribir un nombre o una ruta, la barra espaciadora escribe un espacio.
 
+**Documentos de Word.** Con el paquete nativo de [WordCraft](https://github.com/storytold/wordcraft) puedes previsualizar `.docx` y `.doc` locales. Usa los botones del contador de páginas o desplázate para leer el documento. El botón de apertura del visor y el doble clic en Archivos abren el original con el editor predeterminado. La vista previa muestra la última versión guardada.
+
 | En la lista o cuadrícula | Acción |
 |---|---|
 | `Ctrl+A` | Seleccionar todo, tanto en español como en inglés. |
@@ -52,7 +54,11 @@ Abre **Archivos** (*Files*) con `Win+E`. Selecciona un archivo y pulsa `Espacio`
 
 Los tres perfiles incluyen `sushi` con `--install-deps`. Si ya usas Nautilus, puedes añadir solo el visor con `sudo pacman -S --needed sushi`. Si Archivos estaba abierto y `Espacio` no responde, espera a que terminen las transferencias y vuelve a abrir la aplicación. El perfil deja los atajos de selección en manos de Nautilus y GTK. `./verify.sh` comprueba la interfaz de Sushi sin abrir documentos y avisa si KDE tiene reservado alguno de los atajos comprobados.
 
-Se probaron texto, PDF e imágenes PNG con Nautilus 51.2 y Sushi 51.3 en Wayland. La compatibilidad con otros formatos depende de los códecs y visores disponibles. El perfil deja a tu elección la instalación de LibreOffice para OpenDocument y WebKitGTK para HTML.
+El perfil añade `~/.local/share/sushi/plugins-1/plasma-w11-wordcraft.js`. Cuando arranca Sushi, el complemento comprueba que estén disponibles `wordcraft-cli`, `bwrap` y `prlimit` en `/usr/bin`. Si faltan, Sushi conserva sus visores habituales. Puedes instalar WordCraft después desde ArtCraft Launcher. Si acabas de instalarlo o actualizar el complemento, cierra la vista previa y espera unos 15 segundos para que Sushi vuelva a cargar los visores.
+
+El conversor de WordCraft se ejecuta sin red, con acceso de solo lectura al documento. Sushi muestra un PDF temporal y lo libera al cerrar o cambiar de archivo. La conversión tiene un límite de 15 segundos. Un documento protegido, dañado o muy grande podría no mostrarse. Las fuentes disponibles y los elementos complejos pueden afectar al diseño. La vista previa de Word funciona sin LibreOffice.
+
+Se probaron texto, PDF, imágenes PNG y documentos de Word de dos páginas con Nautilus 51.2, Sushi 51.3 y WordCraft 0.22.0 en Wayland. La compatibilidad con otros formatos depende de los códecs y visores disponibles. El perfil deja a tu elección la instalación de LibreOffice para OpenDocument y WebKitGTK para HTML.
 
 ### Bandeja compacta
 
@@ -179,7 +185,7 @@ Cada aplicación del instalador guarda los archivos de usuario afectados, su est
    ./uninstall.sh
    ```
 
-   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de bandeja, batería, desplazamiento o búsqueda de ArtCraft conservan los favoritos globales. La restauración de la bandeja recupera el archivo completo de distribución de Plasma; para cambiar solo la vista en la sesión abierta, usa `./tray.sh --stock`. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
+   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de bandeja, batería, desplazamiento, vista previa de Word o búsqueda de ArtCraft conservan los favoritos globales. La restauración de la bandeja recupera el archivo completo de distribución de Plasma; para cambiar solo la vista en la sesión abierta, usa `./tray.sh --stock`. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
 4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
 
 La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs, Sushi, Shelly, ArtCraft Launcher y las aplicaciones elegidas en ArtCraft. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
@@ -193,6 +199,8 @@ node tests/energy.js
 ```
 
 Las pruebas de Python usan archivos y una base de datos temporales. Incluyen clasificación clara/oscura, contraste de selección, integridad de Bloom, vistas previas, cambio de indicador y restauración de versiones anteriores. Las pruebas de Node evalúan el tamaño y el centrado de Inicio y los cálculos de energía con datos simulados. `./verify.sh` comprueba los dos temas, la variante activa, el fondo adaptable, la sesión, el panel, la batería cuando corresponda, Nautilus, los archivos instalados, KWin y los atajos. Funciona sin descargar archivos. La prueba física con teclado, dedos y rotación se realiza aparte.
+
+Con Sushi 51 en la sesión gráfica, `gjs -m tests/wordcraft.js` prueba el complemento sin abrir ventanas. Si encuentra el conversor, genera un DOCX de muestra, comprueba que el visor PDF de Sushi recibe las páginas y elimina la muestra. También admite rutas a documentos de prueba como argumentos. El complemento usa la API de extensiones 1 y el módulo PDF interno de Sushi 51: repite la prueba al actualizar Sushi. Si falta WordCraft, comprueba que el complemento deje libres los formatos de Word.
 
 En la Surface Go 3 se comprobó el desplazamiento natural del Type Cover antes y después de recargar la configuración de KWin y libinput. Las pruebas con KConfig aislado cubren la reconexión, la distinción entre ratón y panel táctil y la restauración de ajustes por dispositivo.
 

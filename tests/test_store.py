@@ -217,6 +217,55 @@ class StoreTests(unittest.TestCase):
         self.tray_switch.assert_called_once()
         profile.configure_kwin.assert_called_once()
 
+    def test_add_word_preview_to_pre_sushi_desktop_and_restore_only_the_plugin(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        previous = json.loads(active.read_bytes())
+        plugin = self.home / backups.WORD_PREVIEW
+        self.assertEqual(plugin.read_bytes(), (profile.DESKTOP / "wordcraft.js").read_bytes())
+        plugin.unlink()
+        previous["managed"].remove(backups.WORD_PREVIEW)
+        del previous["word_preview"], previous["file_preview"]
+        previous["revision"] = "before"
+        backups.save_json(active, previous)
+        args.dry_run = True
+        profile.install(args)
+        self.assertFalse(plugin.exists())
+        self.assertEqual(json.loads(active.read_bytes()), previous)
+        args.dry_run = False
+        profile.install(args)
+        first = active.read_bytes()
+        self.assertTrue(json.loads(first)["word_preview"])
+        self.assertTrue(json.loads(first)["file_preview"])
+        self.assertEqual(backups.restore_plan(False)[1], {backups.WORD_PREVIEW: None})
+        profile.install(args)
+        self.assertEqual(active.read_bytes(), first)
+        panel.assert_called_once()
+        self.tray_switch.assert_called_once()
+        profile.configure_kwin.assert_called_once()
+        self.assertFalse(any(call.args[0][0] == "sudo" for call in proc.call_args_list))
+        with closing(sqlite3.connect(backups.DATABASE)) as db, db:
+            db.execute("INSERT INTO ResourceLink VALUES (':global',?,?)", (backups.AGENT, "custom"))
+        proc.return_value.returncode = 1
+        backups.restore(False, False)
+        self.assertFalse(plugin.exists())
+        self.assertIn("custom", backups.favorites())
+        self.assertEqual(json.loads(active.read_bytes()), previous)
+
+    def test_word_preview_preserves_foreign_plugin(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        plugin = self.home / backups.WORD_PREVIEW
+        backups.write(plugin, b"custom")
+        args.dry_run = False
+        with self.assertRaisesRegex(RuntimeError, "personalización ajena"):
+            profile.install(args)
+        self.assertFalse(active.exists())
+        self.assertEqual(plugin.read_bytes(), b"custom")
+        panel.assert_not_called()
+
     def test_scroll_repair_leaves_existing_panel_and_pins_alone(self):
         args, active, ui, proc, panel = self.simulated_session()
         ui.touch(mode=0o755)

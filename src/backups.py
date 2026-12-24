@@ -24,6 +24,7 @@ AGENT = "org.kde.plasma.favorites.applications"
 START_UI = ".local/share/plasma/plasmoids/org.kde.windowsmodern.startmenu/contents/ui"
 SEARCH_PAGE = START_UI + "/pages/SearchPage.qml"
 SEARCH_UI = {SEARCH_PAGE, START_UI + "/code/tools.js"}
+WORD_PREVIEW = ".local/share/sushi/plugins-1/plasma-w11-wordcraft.js"
 CONFIGS = {
     ".config/" + name for name in (
         "kdeglobals", "kwinrc", "kglobalshortcutsrc", "plasmarc", "plasmashellrc",
@@ -147,8 +148,8 @@ def restore_plan(original, snapshot=None):
 
 def restore(original, dry_run, snapshot=None):
     root, files, manifest = restore_plan(original, snapshot)
-    # Updating just the tray, touchpad or search provider leaves favorites alone.
-    partial = all(n in (battery.LAYOUT, touchpad.FILE) or battery.owns(n) or tray.owns(n)
+    # These updates leave the user's application favorites alone.
+    partial = all(n in (battery.LAYOUT, touchpad.FILE, WORD_PREVIEW) or battery.owns(n) or tray.owns(n)
                   or n in SEARCH_UI or n in artcraft.SEARCH_FILES
                   for n in files)
     count = "1 ruta" if len(files) == 1 else f"{len(files)} rutas"

@@ -18,7 +18,7 @@ import store
 import themes
 import touchpad
 import tray
-from backups import (ACTIVE, AGENT, CONFIGS, HOME, SEARCH_UI, STATE, capture, favorites,
+from backups import (ACTIVE, AGENT, CONFIGS, HOME, SEARCH_UI, STATE, WORD_PREVIEW, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -167,6 +167,8 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
         data[store.ICON] = (ASSETS / "store.svg").read_bytes()
     if options.get("artcraft_search"):
         data.update(artcraft.search_files(HOME))
+    if options.get("word_preview"):
+        data[WORD_PREVIEW] = (DESKTOP / "wordcraft.js").read_bytes()
     service = FILE_MANAGER_SERVICE
     require(service.exists() and re.search(r"^Exec=(/usr/bin/)?nautilus ", service.read_text(), re.M),
             "El servicio de Nautilus no coincide con el de Arch.")
@@ -408,6 +410,11 @@ def verify(active):
     if active.get("file_preview"):
         verify_preview()
         print("Nautilus: Espacio · vista previa con Sushi; Ctrl+Espacio · alternar selección")
+    if active.get("word_preview"):
+        if all(os.access("/usr/bin/" + app, os.X_OK) for app in ("wordcraft-cli", "bwrap", "prlimit")):
+            print("Vista previa de Word: complemento de Sushi y conversor de WordCraft disponibles")
+        else:
+            print("Vista previa de Word opcional: requiere wordcraft-cli, bwrap y prlimit.")
     require(kget("kdeglobals", "KDE", "SingleClick") == "false", "Falta la apertura con doble clic.")
     require(all(k in active for k in ("wallpaper", "bloom", "splash", "guard_splash")),
             "Perfil anterior a los temas globales. Actualízalo con ./install.sh --profile " + active["profile"])
@@ -583,7 +590,7 @@ def install(args):
     mode = theme_mode()
     options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper,
                "artcraft_launcher": args.artcraft_launcher, "artcraft_search": args.artcraft_launcher,
-               "natural_scroll": True, "file_preview": True,
+               "natural_scroll": True, "file_preview": True, "word_preview": True,
                "compact_tray": previous.get("compact_tray", True),
                "battery": previous.get("battery") or battery.initial_mode(shell),
                "bloom": wallpaper == "bloom" or previous.get("bloom", False),
@@ -596,6 +603,7 @@ def install(args):
           "Kickoff" if args.native else "Windows Modern", flush=True)
     print(f"Temas globales: Windows 11 Light y Dark · selección: {mode} · fondo: {wallpaper}")
     print("Archivos: Nautilus · vista previa con Sushi · selección múltiple con Ctrl y Mayús")
+    print("Documentos .docx y .doc: vista previa si ya tienes WordCraft con su conversor")
     print("Tienda:", "Shelly · Inicio y barra de tareas" if options["shelly"] else
           "sin integración de Shelly · Discover en Inicio si está disponible")
     if args.artcraft_launcher:
@@ -652,12 +660,12 @@ def install(args):
     updates = {}
     if (not args.reapply and previous.get("complete") and not changes and not groups
             and all(previous.get(k) == v for k, v in options.items()
-                    if k not in ("revision", "artcraft_search", "compact_tray", "file_preview"))):
+                    if k not in ("revision", "artcraft_search", "compact_tray", "file_preview", "word_preview"))):
         for name, raw in data.items():
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
                 updates[name] = raw
-        # Sushi adds no managed files. Keep the last useful restore point.
+        # A dependency-only update needs no additional restore point.
         if (not updates and "file_preview" not in previous and data.keys() <= set(previous["managed"])
                 and all(previous.get(k) == options[k] for k in ("compact_tray", "artcraft_search"))):
             active = dict(previous, **options)
@@ -666,9 +674,9 @@ def install(args):
             print("Vista previa de Nautilus activada.")
             return
     if updates and all(tray.owns(n) for n in updates) and previous.get("artcraft_search") == options["artcraft_search"]:
-        apply_tray(dict(previous, file_preview=True), options["compact_tray"], data)
+        apply_tray(dict(previous, file_preview=True, word_preview=True), options["compact_tray"], data)
         return
-    if (updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI
+    if (updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {WORD_PREVIEW}
             and previous.get("compact_tray") == options["compact_tray"]):
         snapshot = capture(updates)
         active = dict(previous, **options, latest=snapshot, complete=False,
@@ -676,6 +684,8 @@ def install(args):
         save_json(ACTIVE, active)
         for name, raw in updates.items():
             write(safe_path(name), raw, 0o644)
+        if WORD_PREVIEW in updates:
+            print("Sushi cargará el complemento de WordCraft al volver a iniciarse.")
         if artcraft.SEARCH_FILES.intersection(updates):
             refresh_search()
         if artcraft.RUNNER in updates or (SEARCH_UI.intersection(updates) and not args.native):
