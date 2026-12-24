@@ -74,14 +74,21 @@ function findAppByUrls(entries, urls) {
     return idMatches.length === 1 ? idMatches[0] : null;
 }
 
-// The Arch packages include Office keywords. ArtCraft's per-user AppImage
-// entries omit them. Also accept "Power Point" and "Microsoft Excel", etc.
-// Only substitute a whole query when the corresponding application is visible.
 const officeAliases = Object.freeze({word: "WordCraft", excel: "GridCraft", powerpoint: "DeckCraft"});
-function officeQuery(query, entries, dataHome) {
+function officeAlias(query) {
     const text = query.trim().toLowerCase();
-    const alias = text.replace(/^microsoft\s+/, "").replace(/^power\s+point$/, "powerpoint");
-    if (!Object.prototype.hasOwnProperty.call(officeAliases, alias)) return query;
+    const prefix = text.replace(/^microsoft\s+/, "").replace(/^power\s+p/, "powerp");
+    // Keep the normal ranking of Power options and other power controls.
+    if (prefix.length < 3 || "power".startsWith(text)) return "";
+    return Object.keys(officeAliases).find(name => name.startsWith(prefix)) || "";
+}
+
+// Resolve installed apps, including AppImages without Office keywords.
+// Let the runners see the original input if the application is missing.
+function officeQuery(query, entries, dataHome) {
+    const alias = officeAlias(query);
+    if (!alias) return query;
+    const text = query.trim().toLowerCase();
     const app = officeAliases[alias];
     const id = "ai.storyteller." + app.toLowerCase();
     const entry = entries.find(item => desktopApplicationId(item) === id);

@@ -318,3 +318,33 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(json.loads(active.read_text()), previous)
         self.assertFalse(any((self.home / name).exists() for name in artcraft.SEARCH_FILES))
         self.assertEqual(page.read_text(), "previous search page")
+
+    def test_predictive_search_update_and_rollback(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        args.artcraft_launcher = True
+        self.enterContext(patch("artcraft.installed", return_value=True))
+        profile.install(args)
+        previous = json.loads(active.read_text())
+        previous["revision"] = "exact"
+        backups.save_json(active, previous)
+        changed = {artcraft.RUNNER, artcraft.SCRIPT} | backups.SEARCH_UI
+        expected = {name: (self.home / name).read_bytes() for name in changed}
+        for name in changed:
+            (self.home / name).write_text("previous " + name)
+        with patch("profile.refresh_search") as reload:
+            profile.install(args)
+            profile.install(args)
+            reload.assert_called_once()
+        panel.assert_called_once()
+        self.assertEqual(set(backups.restore_plan(False)[1]), changed)
+        for name in changed:
+            self.assertEqual((self.home / name).read_bytes(), expected[name])
+        proc.return_value.returncode = 1
+        with patch("backups.sqlite3.connect", side_effect=AssertionError("favorites changed")), \
+                patch("backups.favorites", return_value=[]):
+            backups.restore(False, False)
+        self.assertEqual(json.loads(active.read_text()), previous)
+        for name in changed:
+            self.assertEqual((self.home / name).read_text(), "previous " + name)

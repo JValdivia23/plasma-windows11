@@ -87,14 +87,28 @@ for (const [app, alias] of [["WordCraft", "Word"], ["GridCraft", "Excel"], ["Dec
     assert.equal(tools.officeQuery("  " + alias.toUpperCase(), [local], home + "/"), app);
     assert.equal(tools.officeQuery(alias, [system], home), alias);
     assert.equal(tools.officeQuery("Microsoft " + alias, [system], home), app);
+    for (let size = 3; size < alias.length; ++size) {
+        const prefix = alias.slice(0, size);
+        const ambiguous = "Power".startsWith(prefix);
+        for (const entry of [local, system]) {
+            assert.equal(tools.officeQuery(prefix, [entry], home), ambiguous ? prefix : app);
+            assert.equal(tools.officeQuery("Microsoft " + prefix, [entry], home), app);
+            assert.equal(tools.officeQuery(prefix, [{...entry, disabled: true}], home), prefix);
+            assert.equal(tools.officeQuery(prefix, [entry, {display: prefix}], home), prefix);
+        }
+        assert.equal(tools.officeQuery(prefix, [], home), prefix);
+    }
     if (alias === "PowerPoint") {
         assert.equal(tools.officeQuery("Power Point", [system], home), app);
         assert.equal(tools.officeQuery("Microsoft Power Point", [local], home), app);
+        assert.equal(tools.officeQuery("Power  P", [local], home), app);
+        assert.equal(tools.officeQuery("powerpoin", [system], home), app);
     }
     assert.equal(tools.officeQuery(alias, [], home), alias);
     assert.equal(tools.officeQuery(alias, [{...local, disabled: true}], home), alias);
     assert.equal(tools.officeQuery(alias, [local, {display: alias}], home), alias);
-    for (const text of [app, alias + " report", alias + ".pdf", alias.slice(0, 3), "constructor"]) {
+    for (const text of [app, alias + " report", alias + ".pdf", alias.slice(0, 2), "constructor",
+                        "power plan", "power off", "powershell", "work", "excellent", "Microsoft ex"]) {
         assert.equal(tools.officeQuery(text, [local], home), text);
     }
 }

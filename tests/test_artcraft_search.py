@@ -33,20 +33,34 @@ class SearchTests(unittest.TestCase):
         self.enterContext(patch.object(GLib, "get_system_data_dirs", return_value=[str(self.system.parent)]))
         self.launcher = self.system / artcraft.APP
         self.launcher.write_text(ENTRY.format("ArtCraft Launcher", "/usr/bin/true"))
-
-    def test_exact_queries_only_and_localization(self):
         metadata = artcraft.search_files(self.home)[artcraft.RUNNER].decode()
-        pattern = re.search("^X-Plasma-Runner-Match-Regex=(.+)$", metadata, re.M)[1]
+        self.pattern = re.search("^X-Plasma-Runner-Match-Regex=(.+)$", metadata, re.M)[1]
+        self.assertIn("X-Plasma-Runner-Min-Letter-Count=3\n", metadata)
+
+    def test_predictive_queries_and_localization(self):
         for locale, verb in (("en_US", "Install"), ("es_ES.UTF-8", "Instalar"), ("es_MX", "Instalar")):
             with patch.object(GLib, "get_language_names", return_value=[locale]):
                 for alias, app in APPS.items():
-                    for text in (alias.lower(), alias.upper(), "Microsoft " + alias.replace("PowerPoint", "Power Point")):
-                        self.assertRegex(text, pattern)
-                        row, = search.matches(" " + text + " ")
-                        self.assertEqual(row[:3], (alias.lower(), verb + " " + app, "ai.storyteller." + app.lower()))
-                        self.assertIn(app, row[5]["subtext"].unpack())
-        for text in ("", "exce", "excellent", "word report", "excel.xlsx", "password", "GridCraft", "power", "word; ls"):
-            self.assertNotRegex(text, pattern)
+                    for length in range(3, len(alias) + 1):
+                        prefix = alias[:length]
+                        spaced = prefix.replace("PowerP", "Power  P")
+                        for text in (prefix.lower(), spaced.upper(), "Microsoft " + spaced):
+                            with self.subTest(locale=locale, query=text):
+                                self.assertRegex(text, self.pattern)
+                                row, = search.matches(" " + text + " ")
+                                self.assertEqual(row[:3], (alias.lower(), verb + " " + app,
+                                                           "ai.storyteller." + app.lower()))
+                                self.assertIn(app, row[5]["subtext"].unpack())
+                                if text.lower() in ("pow", "powe", "power"):
+                                    self.assertLess(row[3], 50)  # Below KDE's applications and power settings.
+                                else:
+                                    self.assertGreater(row[3], 50)
+
+    def test_no_prediction_for_unrelated_queries(self):
+        for text in ("", "wo", "ex", "po", "Microsoft", "Microsoft ex", "excellent", "work", "explorer",
+                     "word report", "excel.xlsx", "password", "GridCraft", "power plan", "power off",
+                     "powershell", "powerpoin.pdf", "powerp int", "Microsoft Power Platform", "word; ls"):
+            self.assertNotRegex(text, self.pattern)
             self.assertEqual(search.matches(text), [])
 
     def test_only_missing_apps_across_xdg_locations(self):
@@ -58,7 +72,8 @@ class SearchTests(unittest.TestCase):
                         desktop.write_text(ENTRY.format(app, '"/usr/bin/true" %F'))
                     else:
                         desktop.unlink(missing_ok=True)
-                    self.assertEqual(bool(search.matches(alias)), not mask & (1 << bit))
+                    for length in range(3, len(alias) + 1):
+                        self.assertEqual(bool(search.matches(alias[:length])), not mask & (1 << bit))
             for app in APPS.values():
                 (folder / ("ai.storyteller." + app.lower() + ".desktop")).unlink()
 
@@ -129,18 +144,22 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(call("Actions"), ([],))
         with patch.object(Gio, "bus_get_sync", return_value=bus):
             artcraft.verify_search()
-        self.assertEqual(call("Match", "Excel")[0][0][1], "Install GridCraft")
+        self.assertEqual(call("Match", "powerpoin")[0][0][:2], ("powerpoint", "Install DeckCraft"))
+        self.assertEqual(call("Match", "powerpoint.pdf"), ([],))
+        self.assertEqual(call("Match", "Exce")[0][0][1], "Install GridCraft")
         grid = self.local / "ai.storyteller.gridcraft.desktop"
         grid.write_text(ENTRY.format("GridCraft", "/usr/bin/true"))
         self.assertEqual(call("Match", "Excel"), ([],))
+        self.assertEqual(call("Match", "exc"), ([],))
         self.assertEqual(call("Match", "Word")[0][0][1], "Install WordCraft")
         call("Run", "excel", "")
         call("Run", "word", "unrecognized")
         call("Run", "unknown", "")
         grid.unlink()
-        self.assertEqual(call("Match", "Excel")[0][0][0], "excel")
+        alias = call("Match", "exc")[0][0][0]
+        self.assertEqual(alias, "excel")
         call("SetActivationToken", "wayland-token")
-        call("Run", "excel", "")
+        call("Run", alias, "")
         call("Teardown")
         for _ in range(100):
             if marker.exists() and marker.stat().st_size:

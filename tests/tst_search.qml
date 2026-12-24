@@ -13,6 +13,10 @@ Item {
         searching: true
         resultsView.model: sample
     }
+    Component {
+        id: nativeSearch
+        Pages.SearchPage { searching: true }
+    }
     TestCase {
         name: "SearchHeadings"
         when: windowShown
@@ -40,6 +44,22 @@ Item {
 
         function checkHeadings(expected) {
             tryVerify(() => JSON.stringify(headings()) === JSON.stringify(expected), 1500)
+        }
+
+        function test_predictive_ranking() {
+            const view = createTemporaryObject(nativeSearch, page.parent).resultsView
+            const original = Array.from(view.model.favoriteIds)
+            const runner = "plasma-w11-artcraft"
+            const preferred = [runner].concat(original.filter(id => id !== runner))
+            for (const query of ["wor", "exc", "powerp", "powerpoin", "Power P", "Microsoft Pow"]) {
+                view.queryString = query
+                compare(Array.from(view.model.favoriteIds), preferred)
+                view.queryString = "power"
+                compare(Array.from(view.model.favoriteIds), original)
+            }
+            view.queryString = "excel"
+            view.queryString = "excel.xlsx"
+            compare(Array.from(view.model.favoriteIds), original)
         }
 
         function test_query_changes() {

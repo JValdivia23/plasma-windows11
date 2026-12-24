@@ -17,7 +17,7 @@ import battery
 import store
 import themes
 import touchpad
-from backups import (ACTIVE, AGENT, CONFIGS, HOME, SEARCH_PAGE, STATE, capture, favorites,
+from backups import (ACTIVE, AGENT, CONFIGS, HOME, SEARCH_UI, STATE, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -567,7 +567,7 @@ def install(args):
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
                 updates[name] = raw
-    if updates and updates.keys() <= artcraft.SEARCH_FILES | {SEARCH_PAGE}:
+    if updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI:
         snapshot = capture(updates)
         active = dict(previous, **options, latest=snapshot, complete=False,
                       managed=sorted(set(previous["managed"]) | updates.keys()))
@@ -576,8 +576,8 @@ def install(args):
             write(safe_path(name), raw, 0o644)
         if artcraft.SEARCH_FILES.intersection(updates):
             refresh_search()
-        if SEARCH_PAGE in updates and not args.native:
-            print("Inicio cargará la nueva vista de búsqueda al volver a entrar en Plasma.")
+        if artcraft.RUNNER in updates or (SEARCH_UI.intersection(updates) and not args.native):
+            print("Vuelve a entrar en Plasma para cargar los cambios de búsqueda en Inicio y KRunner.")
         verify(active)
         active["complete"] = True
         save_json(ACTIVE, active)

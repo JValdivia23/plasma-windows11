@@ -15,7 +15,7 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 | Teclas | Acción |
 |---|---|
 | `Win` y escribir | Inicio. Busca «explorador», «configuracion», «recortes», «bloc de notas» o «administrador de tareas». |
-| `Win` y escribir `Word`, `Excel` o `PowerPoint` | Buscar WordCraft, GridCraft o DeckCraft. Si falta la aplicación, aparece la opción de instalarla desde ArtCraft Launcher. |
+| `Win` y escribir `wor`, `exc` o `powerp` | Buscar WordCraft, GridCraft o DeckCraft. Si falta la aplicación, aparece la opción de instalarla desde ArtCraft Launcher. |
 | `Win+E` · `Win+1` · `Win+2` | Abrir Nautilus · activar Archivos · activar el navegador predeterminado. |
 | `Win+3` | Abrir la Tienda (Shelly) cuando está integrada y se conservan los atajos numéricos de Plasma. |
 | `Win+I` · `Win+R` · `Win+S` | Preferencias del sistema · ejecutar con KRunner · buscar con KRunner. |
@@ -47,21 +47,23 @@ Shelly sustituye a Discover en los favoritos del perfil. CachyOS Package Install
 
 ### ArtCraft y aplicaciones de oficina
 
-Los tres perfiles anclan **ArtCraft Launcher** en la primera fila de Inicio. Es el único paquete de la suite que solicita el instalador. Desde la primera búsqueda, escribe uno de estos nombres en **Inicio → Todo** (*All*) o en **KRunner** (`Win+S`):
+Los tres perfiles anclan **ArtCraft Launcher** en la primera fila de Inicio. Es el único paquete de la suite que solicita el instalador. La búsqueda predictiva funciona en **Inicio → Todo** (*All*) y en **KRunner** (`Win+S`). Puedes dejar de escribir en cuanto aparezca la aplicación:
 
 | Busca | Si falta la aplicación | Icono | Uso |
 |---|---|---|---|
-| Word | Instalar WordCraft | W azul | Documentos |
-| Excel | Instalar GridCraft | X verde | Hojas de cálculo |
-| PowerPoint | Instalar DeckCraft | P naranja | Presentaciones |
+| `wor` → Word | Instalar WordCraft | W azul | Documentos |
+| `exc` → Excel | Instalar GridCraft | X verde | Hojas de cálculo |
+| `powerp` → PowerPoint | Instalar DeckCraft | P naranja | Presentaciones |
+
+Las sugerencias empiezan con tres letras. Con `pow`, `powe` y `power`, los controles de energía conservan la prioridad. Al escribir `powerp` o `power p`, Inicio da prioridad a DeckCraft, incluso si te detienes en `powerpoin`. Los resultados del centro de software, como LibreOffice, siguen disponibles. KRunner conserva el orden de sus complementos favoritos.
 
 Selecciona la sugerencia para abrir **ArtCraft Launcher**. En el catálogo, pulsa `Ctrl+K`, busca el nombre que indica el resultado y pulsa **Install** si quieres instalarla. El gestor 0.21.1 abre el catálogo general. Buscar o seleccionar un resultado no instala nada. La siguiente búsqueda comprueba cada aplicación por separado: si ya está instalada desaparece su sugerencia y, si la quitas, vuelve a aparecer.
 
-El complemento de KRunner se activa bajo demanda para estas búsquedas exactas, también con `Microsoft` delante o `Power Point` separado. Comprueba los accesos de usuario y de sistema en las rutas XDG locales, sin consultar la red. Se cierra tras 20 segundos de inactividad. El filtro **Aplicaciones** de Inicio se reserva para aplicaciones instaladas.
+El complemento de KRunner se activa bajo demanda al escribir el comienzo de uno de los tres nombres, también con `Microsoft` delante o `Power Point` separado. Las sugerencias desaparecen si continúas con otra palabra, una frase o un archivo como `excel.xlsx`. Comprueba los accesos de usuario y de sistema en las rutas XDG locales, sin consultar la red. Se cierra tras 20 segundos de inactividad. El filtro **Aplicaciones** de Inicio se reserva para aplicaciones instaladas.
 
 Los iconos aparecen en Inicio y en la barra al abrir o anclar cada aplicación. Se usan los identificadores `ai.storyteller.wordcraft`, `ai.storyteller.gridcraft` y `ai.storyteller.deckcraft`. Plasma reconoce las nuevas instalaciones sin volver a ejecutar el perfil. Los nombres, las asociaciones de archivos, los ejecutables y el catálogo interno de ArtCraft se conservan. No se crean accesos a aplicaciones ausentes. Para ver los iconos originales, cambia **Iconos** a **Breeze** en Preferencias del sistema.
 
-Los paquetes nativos de Arch incluyen `Word`, `Excel` y `PowerPoint` como términos de búsqueda para KDE. Inicio de Windows Modern también admite `Power Point` y el prefijo `Microsoft`, y resuelve las búsquedas exactas en los accesos locales de AppImage creados por ArtCraft. Con AppImage en Kickoff o KRunner, usa el nombre de la aplicación si faltan las palabras clave.
+Los paquetes nativos de Arch incluyen `Word`, `Excel` y `PowerPoint` como términos de búsqueda para KDE. Inicio de Windows Modern también reconoce los nombres parciales en los accesos locales de AppImage creados por ArtCraft. Con AppImage en Kickoff o KRunner, usa el nombre de la aplicación si faltan las palabras clave.
 
 El instalador reutiliza el acceso `ai.storyteller.artcraft-launcher.desktop` cuando está disponible. Si falta, busca el gestor en los repositorios configurados. En su ausencia, `--install-deps` descarga el [paquete oficial de ArtCraft Launcher 0.21.1](https://github.com/storytold/craft-launcher/releases/tag/v0.21.1) para `x86_64` o `aarch64` (unos 18 MB), comprueba el tamaño y SHA-256 fijados en `src/artcraft.py` y solicita confirmación con `sudo pacman -U --needed`. Se respeta la política de firmas de `pacman`. El paquete local se actualiza por separado; el perfil no añade repositorios ni sustituye un gestor existente.
 

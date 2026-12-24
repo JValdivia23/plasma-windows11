@@ -11,5 +11,5 @@ X-KDE-PluginInfo-EnabledByDefault=true
 X-Plasma-API=DBus
 X-Plasma-DBusRunner-Service=org.plasmaw11.ArtCraftSearch
 X-Plasma-Request-Actions-Once=true
-X-Plasma-Runner-Min-Letter-Count=4
-X-Plasma-Runner-Match-Regex=(?i)^(?:Microsoft +)?(?:Word|Excel|Power *Point)$
+X-Plasma-Runner-Min-Letter-Count=3
+X-Plasma-Runner-Match-Regex=(?i)^(?:Microsoft +)?(?:Word?|Exc(?:el?)?|Pow(?:er?)?|Power *(?:P|Po|Poi|Poin|Point))$

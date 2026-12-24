@@ -546,6 +546,20 @@ Item {
                 // queryString is set explicitly by the shell on text change.
                 limit: 50
 
+                // Milou ranks favorite runners before relevance. A fuzzy app
+                // like "Power options" would otherwise win even for "powerp".
+                // This order is local to the view; reset restores KDE's list.
+                readonly property bool preferArtCraft: !singleRunner && Tools.officeAlias(queryString) !== ""
+                onPreferArtCraftChanged: {
+                    if (!(model instanceof Milou.ResultsModel)) return;
+                    if (preferArtCraft) {
+                        const runner = "plasma-w11-artcraft";
+                        model.favoriteIds = [runner].concat(model.favoriteIds.filter(id => id !== runner));
+                    } else {
+                        model.favoriteIds = undefined;
+                    }
+                }
+
                 onActivated: searchPage.applicationActivated()
 
                 readonly property int effectiveEdgeOffset: searchPage.showPreviewPane ? 0 : searchPage.scrollbarEdgeOffset

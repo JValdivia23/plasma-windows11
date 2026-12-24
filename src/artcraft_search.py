@@ -46,15 +46,24 @@ def offer(alias):
 
 
 def matches(query):
-    text = " ".join(query.lower().split()).removeprefix("microsoft ")
-    alias = "powerpoint" if text == "power point" else text
-    if not offer(alias):
+    text = " ".join(query.lower().split())
+    prefix = text.removeprefix("microsoft ").replace("power p", "powerp", 1)
+    if len(prefix) < 3:
         return []
+    # KRunner can bypass the metadata filter in single-runner mode. Match
+    # only a prefix of one name and keep the full ID all the way to Run.
+    alias = next((name for name in APPS if name.startswith(prefix)), None)
+    if not alias or not offer(alias):
+        return []
+    # Keep power controls ahead of presentations until the second P.
+    priority = 100 if prefix == alias else 70
+    if "power".startswith(text):
+        priority = 30
     app = APPS[alias]
     spanish = GLib.get_language_names()[0].split("_")[0].split(".")[0] == "es"
     title = f"Instalar {app}" if spanish else f"Install {app}"
     hint = f"Busca {app} con Ctrl+K" if spanish else f"Search for {app} with Ctrl+K"
-    return [(alias, title, "ai.storyteller." + app.lower(), 100, 1.0, {"subtext": GLib.Variant("s", hint)})]
+    return [(alias, title, "ai.storyteller." + app.lower(), priority, 1.0, {"subtext": GLib.Variant("s", hint)})]
 
 
 def serve():
