@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 
+import artcraft
 import battery
 import store
 import themes
@@ -242,11 +243,17 @@ def configure_kwin(keys):
     keys.apply()
 
 
-def pin_apps(cfg, *, shelly, previous):
+def pin_apps(cfg, *, shelly, launcher, previous):
     # Change only global application favorites, through KActivities' public interface.
     candidates = [store.DISCOVER if app == store.APP and not shelly else app for app in cfg["pins"]]
-    pins = [app for app in candidates if app.startswith("preferred://") or
-            (APPS / app).exists() or (SHARE / "applications" / app).exists()][:12]
+
+    def available(app):
+        if app == artcraft.APP:
+            return launcher  # Already checked across all XDG application directories.
+        return (app.startswith("preferred://") or (APPS / app).exists()
+                or (SHARE / "applications" / app).exists())
+
+    pins = [app for app in candidates if available(app)][:12]
     resources = [app if app.startswith("preferred://") else "applications:" + app for app in pins]
     old = favorites()
     remove = {"org.kde.dolphin.desktop", "preferred://filemanager"}
@@ -257,6 +264,8 @@ def pin_apps(cfg, *, shelly, previous):
         remove.add(store.DISCOVER)
     elif previous.get("shelly"):
         remove.add(store.APP)
+    if not launcher and previous.get("added_artcraft_pin"):
+        remove.add(artcraft.APP)
     for item in old:
         name = item.removeprefix("applications:")
         if name in remove and item not in resources:
@@ -347,8 +356,13 @@ def verify(active):
     tasks = widgets[types.index(PLASMA + "icontasks")]
     require(tasks["launchers"] == ",".join(task_launchers(active.get("shelly"))),
             f"Anclajes inesperados: {tasks['launchers']}")
+    pins = [item.removeprefix("applications:") for item in favorites()] if (
+        active.get("shelly") or active.get("artcraft_launcher")) else []
+    if active.get("artcraft_launcher"):
+        require(artcraft.installed() and pins.count(artcraft.APP) == 1,
+                "Revisa ArtCraft Launcher y su anclaje en Inicio.")
+        print("ArtCraft Launcher · Inicio · iconos de WordCraft, GridCraft y DeckCraft en PlasmaW11")
     if active.get("shelly"):
-        pins = [item.removeprefix("applications:") for item in favorites()]
         require(pins.count(store.APP) == 1 and store.DISCOVER not in pins,
                 "Revisa el anclaje de Shelly en Inicio.")
         print("Tienda: Shelly · Inicio y barra de tareas")
@@ -470,25 +484,38 @@ def install(args):
     # installer change and must not invalidate an otherwise current installation.
     mode = theme_mode()
     options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper,
+               "artcraft_launcher": args.artcraft_launcher,
                "battery": previous.get("battery") or battery.initial_mode(shell),
                "bloom": wallpaper == "bloom" or previous.get("bloom", False),
                **splash_settings(previous)}
     missing = [pkg for pkg in ("nautilus", "gvfs-smb") if
                subprocess.run(["pacman", "-Qq", pkg], capture_output=True).returncode != 0]
     options["shelly"] = store.select(args.shelly, APPS, missing)
+    release = artcraft.select(missing) if args.artcraft_launcher else None
     print(f"Perfil {args.profile}: {cfg['panelHeight']} px; Inicio:",
           "Kickoff" if args.native else "Windows Modern", flush=True)
     print(f"Temas globales: Windows 11 Light y Dark · selección: {mode} · fondo: {wallpaper}")
     print("Tienda:", "Shelly · Inicio y barra de tareas" if options["shelly"] else
           "sin integración de Shelly · Discover en Inicio si está disponible")
+    if args.artcraft_launcher:
+        print("ArtCraft Launcher · Inicio · elige las aplicaciones desde el gestor")
+    if release:
+        print(f"ArtCraft Launcher {artcraft.VERSION} ({release}) · paquete oficial de GitHub "
+              "· verificación SHA-256 antes de pacman -U", flush=True)
     if options["battery"]:
         print("Batería:", options["battery"])
     if missing:
         print("Paquetes necesarios:", ", ".join(missing))
+    if missing or release:
         if args.dry_run:
             return
         require(args.install_deps, "Usa --install-deps para instalar los paquetes necesarios.")
-        subprocess.run(["sudo", "pacman", "-S", "--needed", *missing], check=True)
+        if missing:
+            subprocess.run(["sudo", "pacman", "-S", "--needed", *missing], check=True)
+        if release:
+            artcraft.install_release(release)
+    if args.artcraft_launcher:
+        require(artcraft.installed(), "Falta el acceso de ArtCraft Launcher tras instalarlo.")
     data = payload(options, download=args.wallpaper == "bloom", dry_run=args.dry_run,
                    bloom_dir=args.bloom_dir)
     changes = store_changes(options["shelly"], previous)
@@ -508,6 +535,9 @@ def install(args):
         managed.add(store.SETTINGS)
     active = dict(options, original=previous.get("original", snapshot), latest=snapshot,
                   managed=sorted(managed), complete=False)
+    if args.artcraft_launcher:
+        active["added_artcraft_pin"] = previous.get("added_artcraft_pin", False) or not any(
+            item.removeprefix("applications:") == artcraft.APP for item in favorites())
     save_json(ACTIVE, active)
     for name, raw in changes.items():
         path = safe_path(name)
@@ -532,7 +562,7 @@ def install(args):
     print("Configurando KWin y atajos…", flush=True)
     configure_kwin(keys)
     print("Configurando favoritos y panel…", flush=True)
-    pins = pin_apps(cfg, shelly=options["shelly"], previous=previous)
+    pins = pin_apps(cfg, shelly=options["shelly"], launcher=args.artcraft_launcher, previous=previous)
     configure_panel(cfg, args.native, pins, wallpaper)
     if options["battery"]:
         battery.configure(shell, options["battery"], updating=battery_updated)
@@ -549,6 +579,8 @@ def main():
     add.add_argument("--native", action="store_true", help="Usar Inicio de KDE (Kickoff)")
     add.add_argument("--shelly", action=argparse.BooleanOptionalAction,
                      help="Integrar Shelly como tienda (por defecto, si está instalado o en pacman)")
+    add.add_argument("--artcraft-launcher", action=argparse.BooleanOptionalAction, default=True,
+                     help="Instalar y anclar solo ArtCraft Launcher. Los iconos forman parte del tema.")
     add.add_argument("--wallpaper", choices=themes.WALLPAPERS,
                      help="Fondo adaptable: sky (incluido) o bloom (descarga verificada). Conserva la elección previa.")
     add.add_argument("--bloom-dir", type=Path, help="Leer light.jpg y dark.jpg verificados de una carpeta local")

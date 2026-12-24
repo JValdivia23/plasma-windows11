@@ -19,6 +19,7 @@ function appId(entry) {
 
 const explicit = {
     utilities: ["systemsettings", "org.kde.systemsettings", "org.kde.discover", "com.shellyorg.shelly",
+        "ai.storyteller.artcraft-launcher",
         "org.kde.kcalc", "org.kde.kclock", "org.kde.spectacle", "org.kde.ark",
         "io.missioncenter.missioncenter", "org.kde.plasma-systemmonitor", "org.kde.kinfocenter", "org.kde.partitionmanager",
         "org.kde.filelight", "org.kde.ksystemlog", "org.kde.kcharselect",
@@ -28,6 +29,7 @@ const explicit = {
         "org.mozilla.firefox", "firefox", "firefox-nightly", "google-chrome", "chromium", "chromium-browser",
         "microsoft-edge", "com.microsoft.edge", "com.google.chrome", "libreoffice-writer",
         "libreoffice-calc", "libreoffice-impress", "org.libreoffice.libreoffice",
+        "ai.storyteller.wordcraft", "ai.storyteller.gridcraft", "ai.storyteller.deckcraft",
         "org.mozilla.thunderbird", "thunderbird"],
     creativity: ["org.kde.gwenview", "org.kde.krita", "org.kde.kolourpaint",
         "org.kde.digikam", "org.kde.kdenlive", "org.kde.kamoso", "org.kde.skanpage",

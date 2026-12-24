@@ -3,7 +3,8 @@
   "touch": false,
   "pins": [
     "org.gnome.Nautilus.desktop", "preferred://browser", "systemsettings.desktop",
-    "com.shellyorg.shelly.desktop", "org.kde.kwrite.desktop", "org.kde.kcalc.desktop",
+    "com.shellyorg.shelly.desktop", "ai.storyteller.artcraft-launcher.desktop",
+    "org.kde.kwrite.desktop", "org.kde.kcalc.desktop",
     "org.kde.spectacle.desktop", "org.kde.plasma-systemmonitor.desktop", "org.kde.kate.desktop",
     "org.kde.okular.desktop", "org.kde.gwenview.desktop", "org.kde.konsole.desktop",
     "org.kde.ark.desktop"

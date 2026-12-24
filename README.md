@@ -38,6 +38,24 @@ La tienda ofrece software de Linux. Se usa el lanzador `com.shellyorg.shelly.des
 
 Shelly sustituye a Discover en los favoritos del perfil. CachyOS Package Installer y Discover siguen disponibles si estaban instalados. Para exigir Shelly, añade `--shelly` al instalador. Para omitir o quitar la integración, ejecuta el instalador con tu perfil y `--no-shelly`: se recuperan los dos anclajes de la barra y Discover vuelve a Inicio si existe. El paquete Shelly permanece instalado. Al volver a ejecutar el instalador sin estas opciones, se aplica la detección automática.
 
+### ArtCraft y aplicaciones de oficina
+
+Los tres perfiles anclan **ArtCraft Launcher** en la primera fila de Inicio. Es el único paquete de la suite que solicita el instalador. Ábrelo y elige las aplicaciones que quieras. Las que ya tengas también funcionan. Windows 11 claro y oscuro usan el tema de iconos **Plasma W11**:
+
+| Aplicación que se abre | Icono y búsqueda | Uso |
+|---|---|---|
+| WordCraft | Word · W azul | Documentos |
+| GridCraft | Excel · X verde | Hojas de cálculo |
+| DeckCraft | PowerPoint · P naranja | Presentaciones |
+
+Los iconos aparecen en Inicio y en la barra al abrir o anclar cada aplicación. Se usan los identificadores `ai.storyteller.wordcraft`, `ai.storyteller.gridcraft` y `ai.storyteller.deckcraft`. Plasma reconoce las nuevas instalaciones sin volver a ejecutar el perfil. Los nombres, las asociaciones de archivos, los ejecutables y el catálogo interno de ArtCraft se conservan. No se crean accesos a aplicaciones ausentes. Para ver los iconos originales, cambia **Iconos** a **Breeze** en Preferencias del sistema.
+
+Los paquetes nativos de Arch incluyen `Word`, `Excel` y `PowerPoint` como términos de búsqueda para KDE. Inicio de Windows Modern también admite `Power Point` y el prefijo `Microsoft`, y resuelve las búsquedas exactas en los accesos locales de AppImage creados por ArtCraft. Con AppImage en Kickoff o KRunner, usa el nombre de la aplicación si faltan las palabras clave.
+
+El instalador reutiliza el acceso `ai.storyteller.artcraft-launcher.desktop` cuando está disponible. Si falta, busca el gestor en los repositorios configurados. En su ausencia, `--install-deps` descarga el [paquete oficial de ArtCraft Launcher 0.21.1](https://github.com/storytold/craft-launcher/releases/tag/v0.21.1) para `x86_64` o `aarch64` (unos 18 MB), comprueba el tamaño y SHA-256 fijados en `src/artcraft.py` y solicita confirmación con `sudo pacman -U --needed`. Se respeta la política de firmas de `pacman`. El paquete local se actualiza por separado; el perfil no añade repositorios ni sustituye un gestor existente.
+
+Para omitir la instalación del gestor o retirar su anclaje del perfil, añade `--no-artcraft-launcher` al comando de instalación. Se respetan los anclajes previos del usuario. Los iconos forman parte del tema incluso si prefieres instalar las aplicaciones por tu cuenta.
+
 ### Energía y batería
 
 Los tres perfiles (`base`, `surface-go3` y `huawei-d14`) incluyen el indicador ampliado. En portátiles con batería interna, PowerDevil 6.8, UPower y el indicador de KDE activo, el instalador lo habilita automáticamente. En equipos sin batería interna se conserva el indicador de KDE.
@@ -74,7 +92,7 @@ cd ~/Projects/plasma-windows11
 ./verify.sh
 ```
 
-`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar imágenes. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para `pacman -S --needed` solo para los paquetes pendientes: `nautilus`, `gvfs-smb` y, cuando corresponda, `shelly`. El instalador consulta las bases locales de `pacman` y no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
+`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, ArtCraft Launcher y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados y, solo para ArtCraft Launcher si falta en ellos, la descarga verificada descrita arriba. El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
 
 **Fondos.** En una instalación nueva sin `--wallpaper`, se usa `sky`, incluido en el proyecto. `--wallpaper bloom` añade el par original de 3840 × 2400 de Microsoft para uso local. La primera vez descarga unos 3 MB de la revisión indicada en [la referencia](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern). Para instalar sin conexión, añade `--bloom-dir /ruta/a/carpeta` con esas mismas imágenes como `light.jpg` y `dark.jpg`. Se validan por SHA-256 antes de modificar el escritorio. Si ya están instaladas se reutilizan. Las vistas previas se generan localmente a partir del fondo y los iconos, sin capturar el escritorio.
 
@@ -113,7 +131,7 @@ Cada aplicación del instalador guarda los archivos de usuario afectados, su est
    `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Si se revierten solo actualizaciones de la batería, se recuperan sus archivos y la distribución de Plasma sin modificar los favoritos globales.
 4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
 
-La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs y Shelly. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
+La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs, Shelly, ArtCraft Launcher y las aplicaciones elegidas en ArtCraft. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
 
 ## Pruebas y procedencia
 
@@ -127,10 +145,13 @@ Las pruebas de Python usan archivos y una base de datos temporales. Incluyen cla
 
 Las pruebas de la Tienda cubren la detección de Shelly, las búsquedas, el icono, los anclajes, las acciones del lanzador y la reversión con preferencias modificadas. Se ha validado el lanzador de `shelly 3.4.3-1` de CachyOS con KDE en un entorno aislado. Queda pendiente probar la aplicación en los equipos físicos.
 
+Las pruebas de ArtCraft cubren la detección, la integridad del paquete, el anclaje del gestor, la búsqueda y la restauración tras instalar aplicaciones por separado. En sesiones aisladas se comprobaron las ventanas Wayland de ArtCraft Launcher 0.21.1, WordCraft 0.21.0, GridCraft 0.20.0 y DeckCraft 0.20.0, y la resolución de iconos con el gestor de tareas de Plasma 6.8.4. La instalación de paquetes con privilegios se simuló.
+
 La prueba de traducciones comprueba las etiquetas y las ayudas de la batería para `es_ES`, `es_MX`, `es_CO`, `es_PE` y `es_AR`. Cuando están disponibles Qt Quick Test y los módulos de Plasma 6.8, Python también abre el componente QML fuera de pantalla con formatos de España y México. Usa `localedef` en una carpeta temporal y datos simulados, sin conectarse a la sesión ni a la batería real.
 
 ### Componentes
 
+- Los tres SVG `assets/icons/PlasmaW11/apps/ai.storyteller.*.svg` adaptan `ms-word.svg`, `ms-excel.svg` y `ms-powerpoint.svg` de [Win11-icon-theme, yeyushengfan258](https://github.com/yeyushengfan258/Win11-icon-theme/tree/a5b460a407da143b32f19a503d7fcebb3edf2371/src/apps/scalable) ([GPL-3.0](LICENSE)). Se simplificaron los trazados y degradados y se sustituyeron las sombras rasterizadas por vectores. Las marcas pertenecen a sus titulares. Las aplicaciones son de [ArtCraft](https://getartcraft.com/apps); el proyecto no distribuye Microsoft Office ni los binarios de ArtCraft.
 - [Microsoft Store logo dark.svg](https://commons.wikimedia.org/wiki/File:Microsoft_Store_logo_dark.svg) de Microsoft, identificado como `PD-textlogo` en Wikimedia Commons. `assets/store.svg` adapta el dibujo vectorial y sus márgenes a Plasma. Las marcas pertenecen a Microsoft. El acceso abre [Shelly](https://github.com/Seafoam-Labs/Shelly-ALPM), sin afiliación a Microsoft ni acceso a su catálogo comercial.
 - [KDE PowerDevil 6.8.4](https://github.com/KDE/powerdevil/tree/v6.8.4/applets/batterymonitor): variante local del indicador de energía con lecturas adicionales. [Cambios, créditos y licencia LGPL-2.0-or-later](vendor/licenses/powerdevil/README.md). Usa módulos QML privados de Plasma 6.8; verificar la compatibilidad al cambiar de serie.
 - [Jeysef / KDE-Windows-Modern 1.3.0](https://github.com/Jeysef/KDE-Windows-Modern/tree/e211171add1422fee8b7c160a74742cad5197c93): esquemas de color, dos fondos, selección de iconos, Aurorae y referencia para el panel. Se ajustaron los colores complementarios para el diálogo de sesión. Véanse [créditos, licencias de iconos y fotografías](assets/Jeysef.md).

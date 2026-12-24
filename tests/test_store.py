@@ -14,6 +14,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import artcraft
 import backups
 import profile
 import store
@@ -102,18 +103,18 @@ class StoreTests(unittest.TestCase):
             with self.subTest(profile=name), patch.object(profile, "APPS", self.apps), \
                     patch.object(profile, "SHARE", self.home), patch.object(profile, "dbus") as dbus, \
                     patch.object(profile, "favorites", return_value=["applications:" + store.DISCOVER]):
-                pins = profile.pin_apps(cfg, shelly=True, previous={})
+                pins = profile.pin_apps(cfg, shelly=True, launcher=False, previous={})
                 self.assertEqual(len(set(pins)), 12)
                 self.assertIn(store.APP, pins[:6])
                 self.assertNotIn(store.DISCOVER, pins)
                 self.assertEqual(dbus.call_args_list[0].args[2:],
                                  ("UnlinkResourceFromActivity", backups.AGENT, "applications:" + store.DISCOVER, ":global"))
-                self.assertIn(store.DISCOVER, profile.pin_apps(cfg, shelly=False, previous={}))
+                self.assertIn(store.DISCOVER, profile.pin_apps(cfg, shelly=False, launcher=False, previous={}))
         self.assertEqual(profile.task_launchers(True), profile.task_launchers(False) + ["applications:" + store.APP])
         (self.apps / store.DISCOVER).unlink()
         with patch.object(profile, "APPS", self.apps), patch.object(profile, "SHARE", self.home), \
                 patch.object(profile, "dbus"), patch.object(profile, "favorites", return_value=[]):
-            pins = profile.pin_apps(cfg, shelly=False, previous={})
+            pins = profile.pin_apps(cfg, shelly=False, launcher=False, previous={})
             self.assertNotIn(store.DISCOVER, pins)
             self.assertNotIn(store.APP, pins)
 
@@ -128,7 +129,7 @@ class StoreTests(unittest.TestCase):
                 profile.validate_files({store.LAUNCHER: b"new"}, {})
             self.assertNotIn(store.LAUNCHER, profile.store_changes(False, {}))
 
-    def test_install_repeat_disable_and_restore(self):
+    def simulated_session(self):
         state = self.home / ".local/state/plasma-windows11"
         active = state / "active.json"
         service = self.home / "org.freedesktop.FileManager1.service"
@@ -154,8 +155,12 @@ class StoreTests(unittest.TestCase):
         proc = self.enterContext(patch("subprocess.run"))
         proc.return_value.returncode = 0
         self.enterContext(redirect_stdout(io.StringIO()))
-        args = Namespace(profile="base", native=False, shelly=None, dry_run=True, reapply=False,
+        args = Namespace(profile="base", native=False, shelly=None, artcraft_launcher=False, dry_run=True, reapply=False,
                          install_deps=False, wallpaper="sky", bloom_dir=None)
+        return args, active, ui, proc, panel
+
+    def test_install_repeat_disable_and_restore(self):
+        args, active, ui, proc, panel = self.simulated_session()
         profile.install(args)
         self.assertFalse(active.exists())
         self.assertFalse((self.home / store.LAUNCHER).exists())
@@ -198,3 +203,49 @@ class StoreTests(unittest.TestCase):
         self.assertFalse((self.home / store.LAUNCHER).exists())
         self.assertEqual(self.desktop.read_text(), ENTRY)
         self.assertEqual(backups.favorites(), ["applications:" + store.DISCOVER])
+
+    def test_artcraft_with_store_and_later_app_installation(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.artcraft_launcher = True
+        entry = self.apps / artcraft.APP
+        self.enterContext(patch("artcraft.installed", side_effect=entry.is_file))
+        self.enterContext(patch("artcraft.platform.machine", return_value="x86_64"))
+        proc.side_effect = lambda cmd, **kw: subprocess.CompletedProcess(cmd, int(cmd[1] == "-Si"))
+        release = self.enterContext(patch("artcraft.install_release"))
+        profile.install(args)
+        args.dry_run = False
+        with self.assertRaisesRegex(RuntimeError, "--install-deps"):
+            profile.install(args)
+        release.assert_not_called()
+        self.assertFalse(active.exists())
+        args.install_deps = True
+        release.side_effect = lambda arch: entry.touch()
+        profile.install(args)
+        release.assert_called_once_with("x86_64")
+        pins = panel.call_args.args[2]
+        self.assertIn(artcraft.APP, pins)
+        self.assertIn(store.APP, pins)
+        first = active.read_bytes()
+        self.assertTrue(json.loads(first)["added_artcraft_pin"])
+        icons = list((self.home / ".local/share/icons/PlasmaW11/apps").glob("ai.storyteller.*.svg"))
+        self.assertEqual(len(icons), 3)
+        local = self.home / ".local/share/applications/ai.storyteller.wordcraft.desktop"
+        self.assertFalse(local.exists())
+        local.write_bytes(b"X-ArtCraft-Launcher=true\n")
+        profile.install(args)
+        self.assertEqual(active.read_bytes(), first)
+        panel.assert_called_once()
+        release.assert_called_once()
+        args.artcraft_launcher = False
+        profile.install(args)
+        self.assertNotIn(artcraft.APP, panel.call_args.args[2])
+        self.assertTrue(all(icon.exists() for icon in icons))
+        proc.side_effect = None
+        proc.return_value.returncode = 1
+        backups.restore(False, False)
+        self.assertEqual(active.read_bytes(), first)
+        backups.restore(True, False)
+        self.assertFalse(any(icon.exists() for icon in icons))
+        self.assertTrue(entry.exists())
+        self.assertEqual(local.read_bytes(), b"X-ArtCraft-Launcher=true\n")

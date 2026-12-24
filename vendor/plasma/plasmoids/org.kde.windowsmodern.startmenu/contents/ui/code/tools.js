@@ -27,7 +27,7 @@ const _reAppScheme = /^applications:\/*/i;
 const _reDesktopName = /^[A-Za-z0-9_][A-Za-z0-9_.+-]*\.desktop$/i;
 const _reSafeIdent = /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/;
 const _reAppDesktopPath = /(?:^|\/)applications\/([A-Za-z0-9_][A-Za-z0-9_.+-]*)\.desktop$/i;
-const _reReverseDomain = /^(org|com|net|io)\.[A-Za-z0-9_.+-]+$/;
+const _reReverseDomain = /^(org|com|net|io|ai)\.[A-Za-z0-9_.+-]+$/;
 const _reDirUrl = /^file:\/\/\/.+\/$/i;
 const _reIconExt = /\.(svgz?|png|xpm)$/i;
 const _reFolderName = /^(folder(?:[-_].*)?|inode-directory|directory|user-home|user-desktop)$/i;
@@ -74,8 +74,28 @@ function findAppByUrls(entries, urls) {
     return idMatches.length === 1 ? idMatches[0] : null;
 }
 
+// The Arch packages include Office keywords. ArtCraft's per-user AppImage
+// entries omit them. Also accept "Power Point" and "Microsoft Excel", etc.
+// Only substitute a whole query when the corresponding application is visible.
+const officeAliases = Object.freeze({word: "WordCraft", excel: "GridCraft", powerpoint: "DeckCraft"});
+function officeQuery(query, entries, dataHome) {
+    const text = query.trim().toLowerCase();
+    const alias = text.replace(/^microsoft\s+/, "").replace(/^power\s+point$/, "powerpoint");
+    if (!Object.prototype.hasOwnProperty.call(officeAliases, alias)) return query;
+    const app = officeAliases[alias];
+    const id = "ai.storyteller." + app.toLowerCase();
+    const entry = entries.find(item => desktopApplicationId(item) === id);
+    if (!entry || entry.disabled || entries.some(item => String(item.display).toLowerCase() === text))
+        return query;
+    const local = String(dataHome).replace(/\/$/, "") + "/applications/" + id + ".desktop";
+    return text !== alias || String(entry.url) === local ? app : query;
+}
+
 // Use the selected PlasmaW11 theme before searching hicolor for app artwork.
 const windowsApplicationIcons = Object.freeze({
+    "ai.storyteller.wordcraft": "ai.storyteller.wordcraft",
+    "ai.storyteller.gridcraft": "ai.storyteller.gridcraft",
+    "ai.storyteller.deckcraft": "ai.storyteller.deckcraft",
     "com.shellyorg.shelly": "shelly",
     "org.kde.dolphin": "org.kde.dolphin",
     "org.kde.systemsettings": "preferences-system",

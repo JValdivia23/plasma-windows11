@@ -24,6 +24,11 @@ Item {
 
     readonly property var allAppsList: categoryMode ? allAppsListView : alphabeticalView
 
+    function searchQuery(text) {
+        return Tools.officeQuery(text, alphabeticalView.sourceEntries,
+            StandardPaths.writableLocation(StandardPaths.GenericDataLocation));
+    }
+
     function lookupAppByUrls(urls) {
         const item = Tools.findAppByUrls(alphabeticalView.sourceEntries, urls);
         return item ? { row: item.index, favoriteId: item.favoriteId || "",

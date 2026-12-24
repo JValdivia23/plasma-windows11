@@ -65,3 +65,41 @@ for (const shelly of [true, false]) {
     if (shelly) assert.equal(shortcut.icon, "shelly");
 }
 console.log("OK · Icono de Shelly, categoría, accesos de Inicio y anclajes de la barra");
+
+const home = "file:///home/ana/.local/share";
+const launcher = "ai.storyteller.artcraft-launcher";
+assert.equal(groups.explicitCategory(launcher), "utilities");
+for (const [app, alias] of [["WordCraft", "Word"], ["GridCraft", "Excel"], ["DeckCraft", "PowerPoint"]]) {
+    const id = "ai.storyteller." + app.toLowerCase();
+    const desktop = id + ".desktop";
+    const local = {display: app, url: home + "/applications/" + desktop};
+    const system = {display: app, url: "file:///usr/share/applications/" + desktop};
+    const svg = path.join(__dirname, "../assets/icons/PlasmaW11/apps", id + ".svg");
+    assert.ok(fs.statSync(svg).isFile());
+    for (const url of [id, desktop, "applications:" + desktop, local.url, system.url]) {
+        assert.equal(groups.explicitCategory(url), "productivity");
+        for (const dark of [true, false]) {
+            const locate = () => "/usr/share/icons/hicolor/scalable/apps/" + id + ".svg";
+            assert.equal(tools.applicationIconSource({url, decoration: id}, locate, dark), id);
+            assert.equal(tools.applicationIconSource({favoriteId: url, decoration: {}}, locate, dark), id);
+        }
+    }
+    assert.equal(tools.officeQuery("  " + alias.toUpperCase(), [local], home + "/"), app);
+    assert.equal(tools.officeQuery(alias, [system], home), alias);
+    assert.equal(tools.officeQuery("Microsoft " + alias, [system], home), app);
+    if (alias === "PowerPoint") {
+        assert.equal(tools.officeQuery("Power Point", [system], home), app);
+        assert.equal(tools.officeQuery("Microsoft Power Point", [local], home), app);
+    }
+    assert.equal(tools.officeQuery(alias, [], home), alias);
+    assert.equal(tools.officeQuery(alias, [{...local, disabled: true}], home), alias);
+    assert.equal(tools.officeQuery(alias, [local, {display: alias}], home), alias);
+    for (const text of [app, alias + " report", alias + ".pdf", alias.slice(0, 3), "constructor"]) {
+        assert.equal(tools.officeQuery(text, [local], home), text);
+    }
+}
+for (const id of [launcher, "ai.storyteller.pdfcraft", "libreoffice-writer"]) {
+    const original = "/usr/share/icons/hicolor/scalable/apps/" + id + ".svg";
+    assert.equal(tools.applicationIconSource({url: id + ".desktop"}, () => original, true), original);
+}
+console.log("OK · Iconos de ArtCraft, categorías y búsquedas de aplicaciones instaladas");

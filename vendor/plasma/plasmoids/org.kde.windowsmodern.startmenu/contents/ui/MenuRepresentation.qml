@@ -1233,7 +1233,7 @@ Item {
                             root.searchPage.resultsView.singleRunner = "";
                     }
                     if (root.searchPage) {
-                        root.searchPage.resultsView.queryString = startSearch.searchText;
+                        root.searchPage.resultsView.queryString = allAppsPage.searchQuery(startSearch.searchText);
                         // Reset scroll to top on new query — only when
                         // the search page is active to avoid warnings
                         // from setting properties on a non-visible view.
@@ -1622,7 +1622,7 @@ Item {
                     visible: root.searching && startSearch.searchText.length > 0 && status === Loader.Ready
                     onLoaded: {
                         item.resultsView.singleRunner = root.pendingSingleRunner;
-                        item.resultsView.queryString = startSearch.searchText;
+                        item.resultsView.queryString = allAppsPage.searchQuery(startSearch.searchText);
                         if (root.searching) {
                             item.resultsView.positionViewAtBeginning();
                             item.resultsView.currentIndex = 0;
