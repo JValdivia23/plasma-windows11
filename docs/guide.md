@@ -1,0 +1,285 @@
+# Plasma Windows 11 guide
+
+🌐 **English** · [Español](guia.md)
+
+[Overview and video](../README.md) · [Install](#install) · [Shortcuts](#using-the-desktop) · [Files](#preview-and-select-files-in-nautilus) · [System tray](#compact-system-tray) · [Power](#power-and-battery) · [Restore your desktop](#restore-your-desktop)
+
+Plasma Windows 11 is a desktop profile for **CachyOS or Arch Linux with KDE Plasma 6.8 and Wayland**. It was tested on a Surface Go 3 LTE with Plasma 6.8.4, Qt 6.12.1, and Nautilus 51.2. It uses KDE’s panel, task manager, system tray, clock, and session dialog. The installer adds Start and Task View to your user account.
+
+## Switch between light and dark modes
+
+New installations of `base`, `surface-go3`, and `huawei-d14` start with **Windows 11 Dark** and the dark **Bloom** wallpaper. When you switch to **Windows 11 Light**, Plasma automatically uses the light version of the same wallpaper.
+
+1. Press **Win+I** and open **Quick Settings**.
+2. Choose **Windows 11 Light** or **Windows 11 Dark** and click **Apply**. KDE also offers **Automatic** to switch modes on its day and night schedule. The installer preserves your existing automatic switching preference.
+3. You can also open **Global Theme** from this page. Select either preview and apply **Appearance settings**. Leave **Desktop and window layout** unchecked. Choosing the Breeze layout that Plasma offers can replace your custom taskbar.
+
+The global theme coordinates colors, icons, Aurorae window decorations, the panel, Start, and apps that follow the desktop color preference. Changing only **Colors** can leave window frames in the other mode. In **Wallpaper**, choose **Windows 11 Bloom** or **Windows Modern Sky** and leave **Switch dynamic wallpapers** set to **Based on whether the Plasma style is light or dark**.
+
+## Using the desktop
+
+| Keys | Action |
+|---|---|
+| `Win`, then type | Search in Start. Try “File Explorer”, “Settings”, “Snipping Tool”, “Notepad”, or “Task Manager”. |
+| `Win`, then type `wor`, `exc`, or `powerp` | Find WordCraft, GridCraft, or DeckCraft. If the app is missing, you’ll see an option to install it through ArtCraft Launcher. |
+| `Win+C` · `Win+V` | Copy · paste with [xremap](#copy-and-paste-with-xremap) enabled. |
+| `Win+E` · `Win+1` · `Win+2` | Open Nautilus · activate Files · activate the default browser. |
+| `Win+3` | Open Store (Shelly) if it’s integrated and you’ve kept Plasma’s number shortcuts. |
+| `Win+I` · `Win+R` · `Win+S` | Open System Settings · run a command in KRunner · search with KRunner. |
+| `Win+Tab` · `Alt+Tab` | Open Overview · switch windows. |
+| `Win+←/→` · `Win+Z` | Snap to one side · choose a window layout. |
+| `Win+↑` · `Win+↓` | Maximize · restore, then minimize. If the window takes up half the screen, use the arrows to snap it to a corner. |
+| `Win+Shift+↓` | Restore the window. |
+| `Win+Shift+S` · `Win+Shift+R` | Select a region to copy · record a region with Spectacle. |
+| `Ctrl+Shift+Esc` | Open the Processes page in Plasma System Monitor. |
+| `Alt+F4` | Close the active window using the app’s usual behavior. |
+| `Win+D`, then `Alt+F4` | Open KDE’s power and session menu from the desktop. Press `Esc` to cancel. |
+| `Ctrl+Alt+Del` | Open KDE’s session options if you’ve kept the default shortcuts. |
+
+KDE calls the `Win` key `Meta`. It’s also known as `Super`. To pin or unpin an app, use its context menu in Start or on the taskbar. Click the far right of the taskbar to show the desktop. The profile keeps the native shortcuts for locking the screen, switching display outputs, and changing desktops.
+
+### Copy and paste with xremap
+
+All three profiles let you enable `Win+C` and `Win+V` on a physical keyboard. These shortcuts are off by default. Use your profile and the same installation options as before:
+
+```sh
+./install.sh --profile base --xremap --dry-run
+./install.sh --profile base --xremap --install-deps
+./verify.sh
+```
+
+**You can still press `Ctrl+C` to interrupt a process.** When you press `Win+C`, xremap avoids sending `Ctrl+C` even if it doesn’t recognize the app. The [rules](../desktop/xremap/clipboard.toml) use the active window’s class as reported by KWin (`resourceClass`). Only these two exact key combinations are remapped:
+
+| Active window | `Win+C` sends | `Win+V` sends |
+|---|---|---|
+| Konsole, Yakuake, Ghostty, and recognized VTE terminals such as GNOME Terminal, GNOME Console, Ptyxis, and Tilix | `Ctrl+Insert` | `Ctrl+Shift+V` |
+| kitty, Alacritty, WezTerm, and foot | `Ctrl+Shift+C` | `Ctrl+Shift+V` |
+| Nautilus, editors, browsers, and other windows with a class | `Ctrl+Insert` | `Ctrl+V` |
+| No window class or no connection to the Plasma bridge | `Win+C` | `Win+V` |
+
+`Ctrl+Insert` is an alternate copy shortcut in KDE and Nautilus. Some apps only support `Ctrl+C`. KWin identifies the whole window, so a terminal embedded in an editor or browser receives that window’s shortcuts. If you’ve customized your terminal shortcuts, check that `Ctrl+Shift+C` is bound to Copy before using it with important processes.
+
+With xremap enabled, open clipboard history from **System Tray → Clipboard**. Klipper keeps its KDE shortcut, but xremap translates `Win+V` before it reaches Plasma. To restore keyboard access to the history, run `./install.sh --profile base --no-xremap` with your profile and options. Updating without either flag preserves your choice. Changing only xremap keeps the panel and favorites intact.
+
+**Installation and permissions.** You need systemd, `acl`, and an xremap build with the KDE and Socket modules. The installer checks `/usr/bin/xremap` if present. Otherwise, `--install-deps` downloads [xremap full 0.15.21](https://github.com/xremap/xremap/releases/tag/v0.15.21) for `x86_64` or `aarch64`, verifies the ZIP size and the SHA-256 checksums of both the ZIP and the executable, and installs the binary in `/usr/local/lib/plasma-w11-xremap-0.15.21`. Your personal xremap configuration stays intact. The installer stops if another instance is running or a shortcut conflicts.
+
+- Installing or removing `plasma-w11-xremap.service` requires `sudo`. The service reads physical keyboards and sends events through `/dev/uinput`. It starts with the selected account’s systemd user manager, even when you log in at a text console. It supports one account per machine. The service’s temporary account gets access to the `input` group and temporary permission to use `/dev/uinput`. Your account’s group memberships stay the same.
+- `plasma-w11-xremap-bridge.service` starts under your account in Plasma Wayland and reports the active window through a restricted local socket. Both processes disable window logging and command execution from rules. The service uses `/etc/plasma-w11-xremap.toml`.
+
+**Test with a physical keyboard in Plasma.** Copy and paste a short piece of text in KWrite. In Konsole, run `sleep 60`, select some visible text, and press `Win+C`. Repeat without a selection. The process should keep running both times. Press the physical `Ctrl+C` keys to stop it. Check that `Win+V` pastes the text, releasing `Win` after copying or pasting leaves Start closed, and pressing `Win` alone still opens Start. Repeat after logging back in. To troubleshoot, check `systemctl status plasma-w11-xremap.service` and `systemctl --user status plasma-w11-xremap-bridge.service`.
+
+Restarting the keyboard service during a session recreates the socket directory. Run `systemctl --user restart plasma-w11-xremap-bridge.service` to reconnect the bridge.
+
+### Preview and select files in Nautilus
+
+Press `Win+E` to open **Files** (Nautilus). Select a file and press `Space` to preview it with [GNOME Sushi](https://gitlab.gnome.org/GNOME/sushi). Use `←` and `→` in grid view or `↑` and `↓` in list view to move to another file. Press `Space` or `Esc` to close the preview. If you select multiple files, Sushi shows the first one. When you’re typing a name or path, the space bar inserts a space.
+
+**Word, Excel, and PowerPoint.** Previews show the last saved version of the local file. Scroll or use the buttons next to the page counter to change pages. The viewer’s Open button and a double-click in Files both open the original in its default app. If a file type has no association, choose an editor from **Open With**.
+
+| Files | Converter | Preview |
+|---|---|---|
+| `.docx`, `.doc` | `wordcraft-cli` | Document pages. |
+| `.xlsx`, `.xls` | `gridcraft-cli` | Visible worksheets in print order. A sheet can span several pages. |
+| `.pptx`, `.ppt` | `deckcraft-cli` | One static page per slide. |
+
+| In list or grid view | Action |
+|---|---|
+| `Ctrl+A` | Select all in both English and Spanish. |
+| `Ctrl+click` | Add or remove one file without changing the rest of the selection. |
+| `Shift+click` or `Shift+Arrow` | Select a range from the starting point. |
+| `Shift+Home` or `Shift+End` | Extend the selection to the first or last item. |
+| `Ctrl+Arrow` | Move focus between files without changing the selection. |
+| `Ctrl+Space` | Select or deselect the focused file. |
+| `Ctrl+Shift+click` or `Ctrl+Shift+Arrow` | Extend a range from a selected file while keeping other groups selected. |
+| `Ctrl+Shift+A` · `Ctrl+Shift+I` | Clear the selection · invert it. |
+
+**Example:** To select the first and third files, click the first file, hold `Ctrl`, press `→` twice in grid view, and press `Space` before releasing `Ctrl`. Press `Ctrl+Space` again to deselect just the third file.
+
+All three profiles include `sushi` with `--install-deps`. If you already use Nautilus, you can add just the viewer with `sudo pacman -S --needed sushi`. If Files was open and `Space` doesn’t respond, wait for transfers to finish and reopen the app. Nautilus and GTK handle selection shortcuts. `./verify.sh` checks the Sushi interface without opening documents and warns if KDE has reserved any of the shortcuts it checks.
+
+The Sushi plugin keeps its original path, `~/.local/share/sushi/plugins-1/plasma-w11-wordcraft.js`, so you can update or restore the previous viewer. At startup, it checks for `bwrap`, `prlimit`, and each converter in `/usr/bin`. If a tool is missing, Sushi keeps its usual viewers for the affected formats. `./verify.sh` lists the available converters. If you’ve just installed one or updated the plugin, close the preview and wait about 15 seconds for Sushi to reload its viewers.
+
+Each converter runs inside Bubblewrap with networking disabled and read-only access to the document. Sushi displays an unnamed temporary PDF and releases it when you close the preview or switch files. Conversion has a 15-second time limit. Protected, damaged, or very large files may fail to preview. Available fonts and complex elements can affect the layout. Charts and some formatting may be missing from `.xls` files. All six formats work without LibreOffice.
+
+Tests covered text files, PDFs, PNG images, and all six office formats with Nautilus 51.2, Sushi 51.3, and the ArtCraft packages listed below. Samples included a workbook with two visible sheets and one hidden sheet, and presentations with eight slides. Support for other formats depends on the available codecs and viewers.
+
+### Compact system tray
+
+From left to right: **arrow, Wi-Fi network, volume, battery, time and date, Show Desktop**. Plasma displays the indicators available on your device. KDE’s camera, microphone, and screen-sharing indicators may appear temporarily next to the arrow.
+
+Click the arrow to open **Status and Notifications**:
+
+- **At the top**, you’ll find Notifications, Input Method, Weather, Disks & Devices, Display Configuration, and KDE Connect when available.
+- **Below the divider**, **More controls and apps** includes Bluetooth, Brightness and Color, Clipboard, and app icons such as ArtCraft Launcher and Cachy-Update. New apps that use the system tray appear here.
+
+Tap or click a control to open it. Press and hold or right-click to see its actions. You can also use the arrow keys, `Enter`, and `Esc`. Both sections scroll together. The list adapts to the components you have enabled.
+
+If the profile is already installed, preview the update with `./tray.sh --dry-run` and apply it in your current session with `./tray.sh`. Run `./tray.sh --stock` to restore Plasma’s original layout and visibility preferences. Profile updates preserve your choice. You can manage the expanded battery indicator separately.
+
+The per-user component `org.plasmaw11.tray` arranges the views and reuses the native tray’s controls, menus, and colors. It relies on the internal structure of horizontal panels in Plasma 6.8. If that structure changes and the component can’t recognize the views, it keeps KDE’s layout. Check the result with `./verify.sh` after updating Plasma.
+
+### Natural scrolling
+
+In all three profiles, content follows your fingers when you swipe with two fingers on the touchpad. KDE stores **NaturalScroll** as the touchpad default. The installer enables it on supported devices where it was off, using the device type reported by KWin and each touchpad’s stable identifier. Mouse wheel, touchscreen, and scroll speed settings stay the same.
+
+`./verify.sh` checks both the saved setting and the one KWin applies. If the direction reverses, connect the touchpad and rerun the installation command with the same profile and options. If only scrolling changed, the installer fixes it in the current session and leaves the Plasma panel and favorites intact. On the Surface, the device is called **Microsoft Surface Keyboard Touchpad**.
+
+### App store
+
+All three profiles use [Shelly](https://www.seafoam-labs.org/shelly-alpm/) as **Store** if it’s installed or available in your `pacman` repositories. The blue Windows 11 shopping bag appears in Start and as the third pin on the taskbar, after Nautilus and the browser. Search for `Shelly`, `Tienda`, `Store`, or `Microsoft Store`. **Software Center** in the Start context menu also opens Shelly.
+
+The store offers Linux software. A local customization of the package’s `com.shellyorg.shelly.desktop` launcher works with both PlasmaW11 variants and preserves the launcher’s actions and links. If `~/.config/shelly/settings.json` doesn’t exist yet, the profile suggests the recommendations page, package grid, and system color mode on supported versions. It respects existing preferences, security prompts, and package sources. The profile doesn’t enable the AUR or Flatpak.
+
+Shelly replaces Discover in the profile’s favorites. CachyOS Package Installer and Discover stay available if already installed. To require Shelly, add `--shelly` to the installation command. To skip or remove the integration, run the installer with your profile and `--no-shelly`. The taskbar returns to two pins, and Discover returns to Start if available. The Shelly package stays installed. Running the installer again without either option restores automatic detection.
+
+### ArtCraft and office apps
+
+All three profiles include **ArtCraft Launcher**, **WordCraft**, **GridCraft**, and **DeckCraft**. Only the launcher is pinned to the first row of Start. Use it to browse the catalog and manage apps and updates. The profile installer checks each app separately and preserves existing installations, including local shortcuts created by ArtCraft.
+
+| `./install.sh` option | Result |
+|---|---|
+| No ArtCraft options | Installs the launcher and any of the three editors that are missing. This also applies when upgrading profiles that predate this option. |
+| `--no-artcraft-apps` | Installs only the launcher and remembers this choice on subsequent runs. |
+| `--artcraft-apps` | Requests all three editors again after a minimal installation. |
+| `--no-artcraft-launcher` | Skips the entire suite and removes the suggestions and pin added by the profile. |
+
+Use your chosen option with both `--dry-run` and `--install-deps`. All of these options leave installed apps in place. If you want only some of the editors, use `--no-artcraft-apps` and select the ones you need in the launcher.
+
+Search for an editor in **Start → All** or **KRunner** (`Win+S`). If it’s missing, search suggestions offer to open the catalog:
+
+| Search | If the app is missing | Icon | Use |
+|---|---|---|---|
+| `wor` → Word | Install WordCraft | Blue W | Documents |
+| `exc` → Excel | Install GridCraft | Green X | Spreadsheets |
+| `powerp` → PowerPoint | Install DeckCraft | Orange P | Presentations |
+
+Suggestions start after three letters. For `pow`, `powe`, and `power`, power controls take priority. Once you type `powerp` or `power p`, Start prioritizes DeckCraft, even if you stop at `powerpoin`. Software center results such as LibreOffice stay available. KRunner keeps the order of its favorite plugins.
+
+Select the suggestion to open **ArtCraft Launcher**. In the catalog, press `Ctrl+K`, search for the name shown in the result, and click **Install** if you want the app. Searching or selecting a result alone won’t install anything. The suggestion disappears once you install the app and returns if you remove it.
+
+The KRunner plugin starts on demand when you type the beginning of one of the three names. It also recognizes the `Microsoft` prefix and `Power Point` with a space. Suggestions disappear if you continue with another word, a phrase, or a filename such as `excel.xlsx`. The plugin checks user and system launchers in local XDG paths without accessing the network. It exits after 20 seconds of inactivity. The **Apps** filter in Start shows installed apps only.
+
+The icons appear in Start and on the taskbar when you open or pin each app. The app IDs are `ai.storyteller.wordcraft`, `ai.storyteller.gridcraft`, and `ai.storyteller.deckcraft`. Plasma recognizes new installations without rerunning the profile. App names, file associations, executables, and the internal ArtCraft catalog stay intact. The profile creates shortcuts only for installed apps. To see the original icons, switch **Icons** to **Breeze** in System Settings.
+
+The native Arch packages include `Word`, `Excel`, and `PowerPoint` as KDE search terms. The Windows Modern Start menu also recognizes partial names in local AppImage shortcuts created by ArtCraft. If an AppImage lacks those keywords in Kickoff or KRunner, search by the app’s own name.
+
+**Packages and downloads.** If the launcher is missing, the installer checks your configured repositories first. For missing apps and, if needed, the launcher, `--install-deps` downloads the official packages for `x86_64` or `aarch64`: [ArtCraft Launcher 0.21.2](https://github.com/storytold/craft-launcher/releases/tag/v0.21.2), [WordCraft 0.22.0](https://github.com/storytold/wordcraft/releases/tag/v0.22.0), [GridCraft 0.20.0](https://github.com/storytold/gridcraft/releases/tag/v0.20.0), and [DeckCraft 0.20.0](https://github.com/storytold/deckcraft/releases/tag/v0.20.0). Together, the four packages total about 271 MB on `x86_64` or 263 MB on `aarch64`.
+
+The installer checks the size and SHA-256 checksum of each download against the values in `src/artcraft.py`. Only then does it ask you to confirm the batch installation with `sudo pacman -U --needed`. It respects the `pacman` signature policy. The profile adds no repositories and never forces a version change. If it finds executables without a valid launcher, it stops so you can review the installation.
+
+### Power and battery
+
+All three profiles (`base`, `surface-go3`, and `huawei-d14`) include the expanded battery indicator. The installer enables it automatically on laptops with an internal battery, PowerDevil 6.8, UPower, and the KDE battery indicator active. Devices without an internal battery keep the KDE indicator.
+
+Click the battery icon in the system tray to open **Power & Battery**. You keep KDE’s power profiles, battery percentage, remaining runtime or charging time, notifications, and controls for screen locking and sleep. Labels and tooltips follow Plasma’s language. Numbers follow the regional format, for example `2.3 W` in Mexico and `2,3 W` in Spain. If you change the language in KDE, log back in to apply it. The translation is included.
+
+| English | Spanish | Reading |
+|---|---|---|
+| **Battery Size** | **Capacidad** | Usable energy at full charge, in Wh. UPower adds up the internal batteries. |
+| **Battery Health** | **Estado de salud de la batería** | Each battery’s current full capacity as a percentage of its original design capacity. |
+| **Discharging** / **Charging** | **Descargando** / **Cargando** | Power flowing out of or into the batteries, in W. If charging stops, KDE shows the status next to the percentage. |
+| **Idle Power** | **En reposo** | Average power draw during the most recent idle or locked period while the device was awake and unplugged. The widget calculates it when you return or the device starts to suspend, using two readings at least a minute apart. |
+| **Deep Sleep** | **Consumo en suspensión** | Average power draw in W during the last qualifying suspend period, including `s2idle`. Hover to see energy used in Wh and the duration. |
+| **Standby** | **Autonomía en espera** | Estimated time the device can stay suspended, based on the remaining charge and the **Deep Sleep** reading. |
+
+**Deep Sleep** and **Standby** require at least five minutes of suspend time on battery power, with valid readings before and after. Closing the lid counts if the device suspends. The name “Deep Sleep” follows Omarchy terminology. It includes `s2idle` and makes no claim about the processor’s sleep state. The widget uses logind suspend and resume signals and UPower readings, which can lag by a few seconds.
+
+Average power draw equals energy lost (Wh) divided by elapsed time (hours). Estimated standby time equals remaining energy divided by the measured power draw during sleep. A dash (**—**) indicates missing data. Each new valid sample replaces the previous one. Samples expire after seven days or when full charge capacity changes.
+
+The `org.plasmaw11.battery` indicator preserves your tray visibility and percentage preferences. UPower, logind, and screen lock signals update the readings. The indicator never requests a suspend, screen lock, or wake-up alarm.
+
+To update **only the battery indicator** on a profile that already includes the global themes, run `./battery.sh --dry-run`, `./battery.sh`, and `./verify.sh`. To restore KDE’s indicator while keeping the rest of your desktop, run `./battery.sh --stock`. The expanded indicator’s files stay installed but inactive. Run `./battery.sh` to enable it again. When you disable an indicator, Plasma deletes its samples. The backup retains the previous configuration.
+
+## Install
+
+Use the account of the person who will use the device, in their unlocked graphical session. You need a single Plasma panel with Kickoff, Icons-only Task Manager, System Tray, and Digital Clock, plus standard XDG paths, a default browser, and an initialized KDE profile. The installer stops if it detects multiple panels, a Plasma version outside the 6.8 series, symlinks in destination paths, or keyboard shortcuts that conflict with the profile.
+
+Arch requirements: `plasma-desktop`, `plasma-workspace`, `kwin`, `aurorae`, `breeze-icons`, `plasma5support`, `kglobalacceld`, `qt6-tools` (`qdbus6`), `kconfig`, `kservice`, `python`, `python-gobject`, `gdk-pixbuf2`, `librsvg`, `glib2`, `xdg-utils`, `xdg-user-dirs`, `spectacle`, `plasma-systemmonitor`, a `systemd` user manager, and `procps-ng`. Check package compatibility first. The installer displays messages in Spanish and doesn’t upgrade the system.
+
+```sh
+cd ~/Projects/plasma-windows11
+./install.sh --profile surface-go3 --dry-run
+./install.sh --profile surface-go3 --install-deps
+./verify.sh
+```
+
+`--dry-run` checks the session, panel, and shortcuts without writing the profile or downloading files. If packages are missing, it lists them and stops. `--install-deps` requests `sudo` for missing packages: `nautilus`, `gvfs-smb`, `sushi`, the [ArtCraft suite](#artcraft-and-office-apps), `bubblewrap` and `util-linux` for office previews, and `shelly` where applicable. It uses `pacman -S --needed` for configured repositories. `--xremap` adds the [keyboard dependencies](#copy-and-paste-with-xremap). The installer never builds AUR packages. If Shelly is absent from both the system and those repositories, automatic detection keeps Discover in Start when available. Run the scripts without `sudo`.
+
+**Wallpapers.** Bloom is the default on a new installation. The installer downloads Microsoft’s light and dark variants (3840 × 2400, about 3 MB total) from [this revision](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern) for local use. It verifies both SHA-256 checksums before changing your desktop and reuses verified copies on subsequent runs. It generates previews locally from the wallpaper and icons without capturing your desktop.
+
+- `--wallpaper sky` selects the bundled Sky wallpapers and skips the Bloom download.
+- `--bloom-dir /path/to/folder` uses local copies of the original images named `light.jpg` and `dark.jpg`.
+- If you already use Sky, updates keep it. To switch to Bloom, add `--wallpaper bloom` to both installation commands. You can combine it with `--bloom-dir`.
+
+| Profile | Taskbar | Details |
+|---|---:|---|
+| `base` | 46 logical px | Common settings and the installed apps it detects. |
+| `surface-go3` | 48 px | Adds Surface Camera if present, checks the on-screen keyboard, and preserves touch settings. |
+| `huawei-d14` | 44 px | Laptop profile without Surface-specific settings. Hardware testing is pending. |
+
+For the MateBook, copy the project directory and replace `surface-go3` with `huawei-d14` in both commands. Leave configuration files, backups, drivers, and display IDs on their original machine.
+
+### Options and maintenance
+
+- Repeating the command with the same files and profile checks the current state and avoids duplicate panels, widgets, and backups. When only the installer defaults change, a successful check preserves your desktop and latest backup. `--reapply` reapplies managed settings and respects KDE’s current light or dark mode. Omitting `--wallpaper` keeps the wallpaper selected during the last installation.
+- The two packages in `~/.local/share/plasma/look-and-feel/` are `org.plasmaw11.light.desktop` and `org.plasmaw11.dark.desktop`. You can also activate them with `plasma-apply-lookandfeel -a org.plasmaw11.dark.desktop` or its light equivalent. KDE System Settings uses the same previews and wallpapers. Both variants share components, so avoid removing a theme together with its dependencies from the gallery.
+- Plasma 6.8 can re-enable the Breeze splash screen when you switch global themes. If you had disabled it, the profile adds `plasma-w11-ksplash.path` to your graphical session. When either variant is applied with `Theme=None`, a one-shot task keeps `Engine=none` without a dedicated background process. If you later prefer a different splash screen, select it in **Splash Screen** and rerun the installer to use it in both variants.
+- `./install.sh --profile surface-go3 --native` uses Kickoff with the profile’s panel and shortcuts. Run the installer without `--native` to return to the Windows Modern Start menu.
+- Start categories can take a few seconds to load the first time. QML changes to a component that’s already loaded appear the next time you log in to Plasma. The installer never logs you out, shuts down, or restarts the device.
+- Local app entries keep the system actions and add English and Spanish search terms. Only Shelly’s display name changes. After updating these apps, rerun the installer to pick up changes to their `.desktop` files. Review any manual edits first.
+- Dolphin stays available. `inode/directory`, the `org.freedesktop.FileManager1` D-Bus service, locations in Start, and the first taskbar pin point to Nautilus. Apps with an embedded file browser or direct calls to another program can open their own dialogs.
+- GTK/libadwaita apps and some other programs draw their own window controls. The profile preserves your language, installed fonts, keyboard layout, display settings, network, drivers, boot configuration, and login settings. Plasma modules remain available in the system tray.
+
+## Restore your desktop
+
+When the installer applies changes, it records the affected user files, whether each file existed, SHA-256 checksums, global app favorites, the Plasma layout, and a package inventory. Snapshots live in `~/.local/state/plasma-windows11/snapshots/`. The `active.json` file identifies the original and most recent snapshots. **Keep this folder.** The profile can change files shared with other settings, including `kwinrc`, `kdeglobals`, `ksplashrc`, settings under `kdedefaults/`, GTK bookmarks, and `mimeapps.list`. Restoring a snapshot replaces those files in full and restores global favorites. The script first backs up the state it’s about to replace.
+
+1. Check the backup from your current session: `./uninstall.sh --dry-run`.
+2. Save your work and log out of the graphical session. At the login screen, switch to a text console, for example with `Ctrl+Alt+F3`, and log in with the same account.
+3. To return to the state before the first installation, run:
+
+   ```sh
+   cd ~/Projects/plasma-windows11
+   ./uninstall.sh
+   ```
+
+   `./restore.sh` undoes only the most recent profile change. `./restore.sh --snapshot ID` restores a specific snapshot in the active chain. Use the snapshot’s directory name as the ID and add `--dry-run` to check it first. `./restore.sh --original` is equivalent to `./uninstall.sh`. If Plasma, KWin, KActivities, or KGlobalAccel is still running, the script stops to prevent those processes from overwriting the changes. Updates limited to the system tray, battery, scrolling, office previews, or ArtCraft search preserve global favorites. Restoring the tray restores the entire Plasma layout file. To change just the tray view in a running session, use `./tray.sh --stock`. In `~/.config/kcminputrc`, the script restores only the `NaturalScroll` keys in the groups it changed, preserving other input preferences.
+4. Log out of the console and return to the login screen. After signing in, check the panel, favorites, and shortcuts.
+
+If the xremap setting changes, the restore script requests `sudo` to remove or reactivate the keyboard service. An update limited to xremap preserves favorites. Disabling the feature or uninstalling the profile removes the profile’s units and rules. The executable stays available so you can restore a snapshot without downloading it again.
+
+Restoring keeps the project, backups, and installed packages, including Nautilus, GVfs, Sushi, Shelly, ArtCraft Launcher, and the apps you chose in ArtCraft. If you or Shelly changed the initial settings file, the restore script keeps those preferences. It restores only the global app favorites rows in KActivities. Other activities and history stay in the database. If installation is interrupted, fix the problem and repeat the command or use the original backup.
+
+## Tests and sources
+
+```sh
+python3 -B -m unittest discover -s tests
+node tests/menu.js
+node tests/energy.js
+```
+
+The Python tests use temporary files and a temporary database. They cover light and dark mode detection, selection contrast, Bloom integrity, previews, switching indicators, and restoring previous versions. The Node tests check Start menu sizing and centering and test power calculations with simulated data. `./verify.sh` checks both themes, the active variant, adaptive wallpaper, session, panel, battery where applicable, Nautilus, installed files, KWin, and shortcuts. It runs without downloading files. Physical keyboard, touch, and rotation tests are separate.
+
+The xremap tests cover per-app rules, global shortcut conflicts, download integrity, startup errors, and restoration with simulated services. When xremap is enabled, `./verify.sh` also checks the executable, rules, units, socket, and whether the KWin script is loaded. Physical testing of these shortcuts in Plasma is pending.
+
+With Sushi 51 in a graphical session, `gjs -m tests/office.js` tests the plugin without opening windows. It generates a DOCX, XLSX, and PPTX according to the converters available, checks the pages and the integrity of the originals, and removes the samples. It also accepts paths to test documents as arguments. It checks that the plugin rejects remote locations and leaves formats without a converter available to other viewers. The plugin uses extension API 1 and Sushi 51’s internal PDF module. Rerun the test after updating Sushi.
+
+On the Surface Go 3, natural scrolling on the Type Cover was checked before and after reloading the KWin and libinput configuration. Tests with an isolated KConfig setup cover reconnection, distinguishing a mouse from a touchpad, and restoring per-device settings.
+
+Store tests cover Shelly detection, search, the icon, pins, launcher actions, and restoring after preferences have changed. On the Surface, `Win+3` opened `shelly 3.4.3-1`, and a search for “tienda” worked with the desktop set to English.
+
+ArtCraft tests cover full and minimal installations, package integrity, pinning the launcher, and restoring the previous viewer. They include all eight combinations of installed editors on both architectures, D-Bus activation with a simulated launcher, and category headings when changing queries. Isolated sessions were used to check Milou results in English and Spanish, the Wayland windows of all four apps, and icon resolution in the Plasma 6.8.4 task manager. The Surface upgrade was tested with the launcher and WordCraft already installed.
+
+The translation test checks battery labels and tooltips for `es_ES`, `es_MX`, `es_CO`, `es_PE`, and `es_AR`. When Qt Quick Test and the Plasma 6.8 modules are available, Python also loads the QML component offscreen with regional formats for Spain and Mexico. It uses `localedef` in a temporary directory and simulated data, without connecting to the session or the actual battery.
+
+System tray tests check ordering, state changes, keyboard access, scrolling with many apps, simulated privacy indicators, and restoring KDE’s views. Qt Quick Test runs the isolated view in English and Spanish. To regenerate the translation, run `msgfmt --check-format -o desktop/tray-es.mo desktop/tray-es.po`.
+
+### Components
+
+- The three SVGs in `assets/icons/PlasmaW11/apps/ai.storyteller.*.svg` adapt `ms-word.svg`, `ms-excel.svg`, and `ms-powerpoint.svg` from [Win11-icon-theme by yeyushengfan258](https://github.com/yeyushengfan258/Win11-icon-theme/tree/a5b460a407da143b32f19a503d7fcebb3edf2371/src/apps/scalable) ([GPL-3.0](../LICENSE)). The adaptations simplify paths and gradients and replace raster shadows with vectors. Trademarks belong to their respective owners. The apps are from [ArtCraft](https://getartcraft.com/apps). This project distributes neither Microsoft Office nor ArtCraft binaries.
+- [Microsoft Store logo dark.svg](https://commons.wikimedia.org/wiki/File:Microsoft_Store_logo_dark.svg) by Microsoft is listed as `PD-textlogo` on Wikimedia Commons. `assets/store.svg` adapts the vector artwork and margins for Plasma. Microsoft owns the trademarks. The shortcut opens [Shelly](https://github.com/Seafoam-Labs/Shelly-ALPM). There is no affiliation with Microsoft or access to its commercial catalog.
+- [KDE PowerDevil 6.8.4](https://github.com/KDE/powerdevil/tree/v6.8.4/applets/batterymonitor): a local variant of the power indicator with additional readings. [Changes, credits, and LGPL-2.0-or-later license](../vendor/licenses/powerdevil/README.md). It uses private Plasma 6.8 QML modules. Check compatibility when switching release series.
+- [Jeysef / KDE-Windows-Modern 1.3.0](https://github.com/Jeysef/KDE-Windows-Modern/tree/e211171add1422fee8b7c160a74742cad5197c93): color schemes, two wallpapers, selected icons, Aurorae, and a reference for the panel. Complementary colors were adjusted for the session dialog. See [credits and licenses for icons and photos](../assets/Jeysef.md).
+- [YohakuSama / Windows-11-KDE-Theme 2.0.0](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b): Start, Task View, Spanish translations, Snap Keys, and Snap Layouts. Reference Arch package SHA-256: `551c56dd9605cbf179eca1c4f4351c9927a99b847e9ab6d861b1f91d0abb57ee`. Locations and the context menu were adapted for Nautilus, and symbols for Breeze. [Attributions](../vendor/licenses/windows-11-kde-theme/ATTRIBUTION.md) and [license](../vendor/licenses/windows-11-kde-theme/LICENSE).
+- The [Surface Go 3 video](media/Surface-Go-3-Plasma-15s.mp4) recreates the interface of the first profile release (`58ad985`). The animation and music are original. The video uses KDE Breeze and Firefox icons, Manrope and Noto Sans fonts, and photos by Ace Visuals Co and Mahmoud Ramadan. The README preview comes from the same video.
+- The project’s own code is licensed under GPL-3.0. Included components and media retain their respective licenses. Microsoft’s Bloom images have their own terms. The repository excludes both the originals and their previews. It also excludes system-wide installers, third-party native plugins, and fonts. Avoid combining this installation with other themes that use the same widget or script IDs.

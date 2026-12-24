@@ -1,6 +1,8 @@
 # Guía de Plasma Windows 11
 
-[Portada y vídeo](../README.md) · [Instalar](#instalar) · [Atajos](#uso) · [Archivos](#vista-previa-y-selección-en-archivos) · [Bandeja](#bandeja-compacta) · [Energía](#energía-y-batería) · [Volver atrás](#volver-atrás)
+🌐 [English](guide.md) · **Español**
+
+[Portada y vídeo](../README.es.md) · [Instalar](#instalar) · [Atajos](#uso) · [Archivos](#vista-previa-y-selección-en-archivos) · [Bandeja](#bandeja-compacta) · [Energía](#energía-y-batería) · [Volver atrás](#volver-atrás)
 
 Perfil de escritorio para **CachyOS / Arch, KDE Plasma 6.8 y Wayland**. Se probó con Plasma 6.8.4, Qt 6.12.1 y Nautilus 51.2 en una Surface Go 3 LTE. Usa el panel, las tareas, la bandeja, el reloj y el diálogo de sesión de KDE. Inicio y Vista de tareas se instalan como componentes del usuario.
 
