@@ -5,17 +5,17 @@
 A Windows 11-inspired desktop for **KDE Plasma 6.8 on Wayland**, with profiles for CachyOS and Arch Linux. Press `Win` to search for an app, `Win+E` to open Nautilus, or `Win+Z` to arrange two windows side by side.
 
 <p align="center">
-  <a href="https://github.com/JValdivia23/plasma-windows11/raw/refs/heads/main/docs/media/Surface-Go-3-Plasma-15s.mp4">
+  <a href="https://github.com/JValdivia23/plasma-windows11/raw/refs/heads/main/docs/media/Plasma-Windows-11-Dark-EN-15s.mp4">
     <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/portada.webp">
-      <img src="docs/media/demo.webp" width="896" alt="Surface Go 3 demo showing the centered Start menu, search with the on-screen keyboard, Nautilus, side-by-side windows, and the power menu.">
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/cover-dark-en.webp">
+      <img src="docs/media/demo-dark-en.webp" width="896" alt="Plasma Windows 11 in dark mode on a Surface Go 3: searching for GridCraft, previewing Budget.xlsx in Files, snapping windows side by side, and checking Power &amp; Battery.">
     </picture>
   </a>
   <br>
-  <strong><a href="https://github.com/JValdivia23/plasma-windows11/raw/refs/heads/main/docs/media/Surface-Go-3-Plasma-15s.mp4">Download the video with sound</a></strong> · 15 s · 1080p · 60 fps · MP4
+  <strong><a href="https://github.com/JValdivia23/plasma-windows11/raw/refs/heads/main/docs/media/Plasma-Windows-11-Dark-EN-15s.mp4">Download the video with sound</a></strong> · 15 s · 1080p · 60 fps · MP4
 </p>
 
-The animation recreates the first release for the Surface Go 3. The current version also includes a compact system tray, detailed battery readings, and ArtCraft search suggestions.
+The animated demo uses a sample workbook, simulated battery readings, and an original blue wallpaper. New installations start with Windows 11 Dark and Bloom.
 
 [Installation](#installation) · [Shortcuts](#shortcuts) · [Restore your desktop](#restore-your-desktop) · [Full guide](docs/guide.md)
 
