@@ -22,7 +22,7 @@ La animación recrea la primera versión para Surface Go 3. La versión actual t
 - **Inicio y barra centrados.** Busca en español o inglés, fija tus aplicaciones y cambia de ventana con la Vista de tareas.
 - **Archivos con vista previa.** Selecciona un archivo y pulsa `Espacio` para verlo con Sushi. Puedes leer documentos de Word, hojas de Excel y presentaciones de PowerPoint locales sin conexión. Usa las flechas para recorrer la carpeta y `Esc` para volver. [Formatos y selección con el ratón y el teclado](docs/guia.md#vista-previa-y-selección-en-archivos).
 - **Bandeja compacta.** Red, volumen y batería quedan junto al reloj. La flecha abre dos secciones: los controles habituales de KDE arriba y Bluetooth, brillo, portapapeles y aplicaciones en segundo plano debajo.
-- **Temas claro y oscuro.** El panel, las ventanas y el fondo siguen el modo de Plasma. Incluye los fondos Sky y permite elegir Bloom durante la instalación.
+- **Windows 11 Dark con Bloom.** Los tres perfiles empiezan en modo oscuro. Al pasar a Windows 11 Light, el panel, las ventanas y el fondo Bloom cambian a su variante clara. Las actualizaciones conservan tu elección.
 - **Energía y batería.** En portátiles compatibles, consulta capacidad, salud, consumo en vatios y autonomía estimada en espera. [Cómo se calculan las lecturas](docs/guia.md#energía-y-batería).
 - **Tienda y ofimática.** Shelly se integra como Tienda cuando está disponible. Los tres perfiles incluyen ArtCraft Launcher, WordCraft, GridCraft y DeckCraft. Escribe `wor`, `exc` o `powerp` en Inicio para abrir cada editor. El gestor queda anclado en la primera fila.
 
@@ -53,6 +53,8 @@ cd ~/Projects/plasma-windows11
 ./install.sh --profile base --install-deps
 ./verify.sh
 ```
+
+La primera instalación descarga y verifica los dos fondos Bloom (unos 3 MB). Para usar los fondos incluidos sin esa descarga, añade `--wallpaper sky` a los dos comandos. También puedes [usar una copia local de Bloom](docs/guia.md#instalar).
 
 Para instalar solo el gestor de ArtCraft, añade `--no-artcraft-apps` a los dos comandos de instalación. Para omitir toda la suite, usa `--no-artcraft-launcher`. Puedes omitir Shelly con `--no-shelly`. [Descargas, actualizaciones y opciones de ArtCraft](docs/guia.md#artcraft-y-aplicaciones-de-oficina).
 

@@ -641,11 +641,12 @@ def install(args):
         if not old_remap:
             require(not loaded("xremap"), "Ya existe un script de xremap en KWin. Se conserva intacto.")
     need_remap = remap and not Path(remap).exists()
-    wallpaper = args.wallpaper or previous.get("wallpaper", "sky")
+    wallpaper = args.wallpaper or previous.get("wallpaper", "bloom")
     require(not args.bloom_dir or wallpaper == "bloom", "Usa --bloom-dir con --wallpaper bloom.")
-    # The active mode belongs to KDE. A switch in System Settings is not an
-    # installer change and must not invalidate an otherwise current installation.
-    mode = theme_mode()
+    # Start in dark mode once. After that KDE owns the choice, including day/night switches.
+    mode = theme_mode() if previous else "dark"
+    download_bloom = (wallpaper == "bloom" and not args.bloom_dir
+                      and (not previous.get("bloom") or args.wallpaper == "bloom"))
     options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper, "xremap": remap,
                "artcraft_launcher": args.artcraft_launcher, "artcraft_search": args.artcraft_launcher,
                "artcraft_apps": apps, "natural_scroll": True, "file_preview": True, "office_preview": True,
@@ -663,7 +664,9 @@ def install(args):
         missing.extend(pkg for tool, pkg in artcraft.SANDBOX.items() if not artcraft.executable(tool))
     print(f"Perfil {args.profile}: {cfg['panelHeight']} px; Inicio:",
           "Kickoff" if args.native else "Windows Modern", flush=True)
-    print(f"Temas globales: Windows 11 Light y Dark · selección: {mode} · fondo: {wallpaper}")
+    print(f"Tema: Windows 11 {mode.title()} · fondo: {wallpaper.title()} adaptable")
+    if download_bloom:
+        print("Bloom: descarga verificada de las dos variantes si faltan (unos 3 MB).")
     print("Archivos: Nautilus · vista previa con Sushi · selección múltiple con Ctrl y Mayús")
     print("Vista previa de Word, Excel y PowerPoint con los conversores de ArtCraft disponibles")
     print("Tienda:", "Shelly · Inicio y barra de tareas" if options["shelly"] else
@@ -696,8 +699,7 @@ def install(args):
     if not args.dry_run and not previous.get("file_preview"):
         # Check the session bus before making any changes to a working desktop.
         verify_preview()
-    data = payload(options, download=args.wallpaper == "bloom", dry_run=args.dry_run,
-                   bloom_dir=args.bloom_dir)
+    data = payload(options, download=download_bloom, dry_run=args.dry_run, bloom_dir=args.bloom_dir)
     changes = store_changes(options["shelly"], previous)
     if old_remap and not remap:
         changes.update({name: None for name in xremap.FILES.intersection(previous["managed"])})
@@ -733,14 +735,14 @@ def install(args):
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
                 updates[name] = raw
-        # A dependency-only update needs no additional restore point.
-        if (not updates and ("file_preview" not in previous or previous.get("artcraft_apps") != apps)
-                and data.keys() <= set(previous["managed"])
-                and all(previous.get(k) == options[k] for k in ("compact_tray", "artcraft_search"))):
+        # A change to installer defaults also changes the revision. If the installed
+        # files and desktop still verify, keep the user's layout and restore point.
+        if (not updates and data.keys() <= set(previous["managed"])
+                and all(previous.get(k) == options[k] for k in ("compact_tray", "artcraft_search", "xremap"))):
             active = dict(previous, **options)
             verify(active)
             save_json(ACTIVE, active)
-            print("Preferencias de instalación actualizadas.")
+            print("Perfil verificado. Se conserva la configuración del escritorio.")
             return
     if updates and all(tray.owns(n) for n in updates) and previous.get("artcraft_search") == options["artcraft_search"]:
         apply_tray(dict(previous, file_preview=True, office_preview=True, artcraft_apps=apps),
@@ -836,7 +838,8 @@ def main():
                      help="Instalar WordCraft, GridCraft y DeckCraft (predeterminado). "
                           "Usa --no-artcraft-apps para instalar solo el gestor. Conserva la elección.")
     add.add_argument("--wallpaper", choices=themes.WALLPAPERS,
-                     help="Fondo adaptable: sky (incluido) o bloom (descarga verificada). Conserva la elección previa.")
+                     help="Primera instalación: Windows 11 Dark con bloom (descarga verificada). "
+                          "Usa sky para el fondo incluido. Al actualizar se conserva la elección previa.")
     add.add_argument("--bloom-dir", type=Path, help="Leer light.jpg y dark.jpg verificados de una carpeta local")
     add.add_argument("--install-deps", action="store_true")
     add.add_argument("--dry-run", action="store_true")

@@ -67,8 +67,12 @@ def bloom_image(mode, relative, download, bloom_dir):
         with (bloom_dir / (mode + ".jpg")).open("rb") as image:
             data = image.read(2_000_001)
     elif download:
-        with urlopen(BLOOM_URL + relative, timeout=30) as response:
-            data = response.read(2_000_001)
+        try:
+            with urlopen(BLOOM_URL + relative, timeout=30) as response:
+                data = response.read(2_000_001)
+        except OSError as error:
+            raise RuntimeError(f"No se pudo descargar Bloom {mode}: {error}. "
+                               "Usa --bloom-dir con las imágenes locales o --wallpaper sky.") from error
     else:
         raise RuntimeError(f"Falta Bloom {mode} o se ha modificado: {local}")
     if hashlib.sha256(data).hexdigest() != BLOOM_SHA256[mode]:

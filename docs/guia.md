@@ -6,6 +6,8 @@ Perfil de escritorio para **CachyOS / Arch, KDE Plasma 6.8 y Wayland**. Se prob�
 
 ## Cambiar entre claro y oscuro
 
+Las instalaciones nuevas de `base`, `surface-go3` y `huawei-d14` empiezan con **Windows 11 Dark** y el fondo **Bloom** oscuro. Al cambiar a **Windows 11 Light**, Plasma usa automáticamente la imagen clara del mismo fondo.
+
 1. Pulsa **Win+I** y abre **Ajustes rápidos** (*Quick Settings*).
 2. Elige **Windows 11 Light** o **Windows 11 Dark** y pulsa **Apply**. KDE también ofrece **Automatic** para cambiar según su ciclo de día y noche. La instalación conserva la preferencia automática anterior.
 3. También puedes entrar en **Global Theme** desde esa página. Selecciona una de las dos vistas previas y aplica **Appearance settings**. Deja **Desktop and window layout** desmarcado: Plasma ofrece la distribución de Breeze como alternativa y puede sustituir la barra personalizada.
@@ -194,14 +196,18 @@ Requisitos en Arch: `plasma-desktop`, `plasma-workspace`, `kwin`, `aurorae`, `br
 
 ```sh
 cd ~/Projects/plasma-windows11
-./install.sh --profile surface-go3 --wallpaper bloom --dry-run
-./install.sh --profile surface-go3 --wallpaper bloom --install-deps
+./install.sh --profile surface-go3 --dry-run
+./install.sh --profile surface-go3 --install-deps
 ./verify.sh
 ```
 
 `--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, `sushi`, la [suite ArtCraft](#artcraft-y-aplicaciones-de-oficina), `bubblewrap` y `util-linux` para sus vistas previas y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados. Con `--xremap` se añaden las [dependencias del teclado](#copiar-y-pegar-con-xremap). El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
 
-**Fondos.** En una instalación nueva sin `--wallpaper`, se usa `sky`, incluido en el proyecto. `--wallpaper bloom` añade el par original de 3840 × 2400 de Microsoft para uso local. La primera vez descarga unos 3 MB de la revisión indicada en [la referencia](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern). Para instalar sin conexión, añade `--bloom-dir /ruta/a/carpeta` con esas mismas imágenes como `light.jpg` y `dark.jpg`. Se validan por SHA-256 antes de modificar el escritorio. Si ya están instaladas se reutilizan. Las vistas previas se generan localmente a partir del fondo y los iconos, sin capturar el escritorio.
+**Fondos.** Bloom es el fondo predeterminado de una instalación nueva. El instalador descarga las variantes clara y oscura de Microsoft (3840 × 2400, unos 3 MB en total) desde [esta revisión](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern) para uso local. Comprueba ambas por SHA-256 antes de modificar el escritorio y reutiliza las copias verificadas en las instalaciones siguientes. Las vistas previas se generan localmente a partir del fondo y los iconos, sin capturar el escritorio.
+
+- `--wallpaper sky` elige los fondos Sky incluidos en el proyecto y evita la descarga de Bloom.
+- `--bloom-dir /ruta/a/carpeta` permite usar las imágenes originales como `light.jpg` y `dark.jpg` sin descargarlas.
+- Si ya tienes Sky, se conserva al actualizar. Para cambiar a Bloom, añade `--wallpaper bloom` a los dos comandos. Puedes combinarlo con `--bloom-dir`.
 
 | Perfil | Barra | Particularidades |
 |---|---:|---|
@@ -213,7 +219,7 @@ Para la MateBook, copia el directorio del proyecto y cambia `surface-go3` por `h
 
 ### Variantes y mantenimiento
 
-- Repetir el comando con los mismos archivos y perfil comprueba el estado y evita duplicar paneles, widgets y copias. `--reapply` vuelve a configurar las opciones administradas y respeta el modo claro u oscuro que esté seleccionado en KDE. Sin `--wallpaper` se conserva el fondo elegido en la última instalación.
+- Repetir el comando con los mismos archivos y perfil comprueba el estado y evita duplicar paneles, widgets y copias. Un cambio en los valores iniciales del instalador conserva el escritorio y su último respaldo si la verificación es correcta. `--reapply` vuelve a configurar las opciones administradas y respeta el modo claro u oscuro seleccionado en KDE. Sin `--wallpaper` se conserva el fondo elegido en la última instalación.
 - Los dos paquetes de `~/.local/share/plasma/look-and-feel/` son `org.plasmaw11.light.desktop` y `org.plasmaw11.dark.desktop`. Se pueden activar también con `plasma-apply-lookandfeel -a org.plasmaw11.dark.desktop` o su equivalente claro. Las vistas previas y los fondos se comparten con las preferencias de KDE. Evita eliminar un tema con sus dependencias desde la galería: las dos variantes comparten componentes.
 - Plasma 6.8 puede reactivar la bienvenida de Breeze al cambiar un tema global. Si estaba desactivada, el perfil incluye `plasma-w11-ksplash.path` en la sesión gráfica del usuario. Al aplicar cualquiera de estas variantes con `Theme=None`, una tarea puntual conserva `Engine=none`. No requiere un proceso propio permanente. Si después prefieres otra bienvenida, selecciónala en **Splash Screen** y ejecuta de nuevo el instalador para incorporarla a las dos variantes.
 - `./install.sh --profile surface-go3 --native` usa Kickoff con el panel y los atajos del perfil. Para volver a Inicio de Windows Modern, ejecuta el instalador sin `--native`.

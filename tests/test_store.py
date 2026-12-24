@@ -2,6 +2,7 @@
 from argparse import Namespace
 from contextlib import closing, redirect_stdout
 from configparser import ConfigParser
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -164,6 +165,113 @@ class StoreTests(unittest.TestCase):
                          artcraft_apps=None, dry_run=True, reapply=False,
                          install_deps=False, wallpaper="sky", bloom_dir=None)
         return args, active, ui, proc, panel
+
+    def test_new_profiles_start_with_dark_bloom_even_on_light_plasma(self):
+        args, active, ui, _, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.wallpaper = None
+        profile.theme_mode.return_value = "light"
+        network = self.enterContext(patch("profile.themes.urlopen"))
+        for args.profile in ("base", "surface-go3", "huawei-d14"):
+            with self.subTest(profile=args.profile), redirect_stdout(io.StringIO()) as output:
+                profile.install(args)
+                self.assertIn("Windows 11 Dark · fondo: Bloom adaptable", output.getvalue())
+        network.assert_not_called()
+        self.assertFalse(active.exists())
+
+        images = {"light": b"day", "dark": b"night"}
+        self.enterContext(patch.dict(profile.themes.BLOOM_SHA256,
+                                     {k: hashlib.sha256(v).hexdigest() for k, v in images.items()}))
+        network.side_effect = [io.BytesIO(images[mode]) for mode in profile.themes.MODES]
+        args.dry_run = False
+        profile.install(args)
+        first = backups.read_json(active)
+        self.assertEqual(first["wallpaper"], "bloom")
+        self.assertTrue(first["bloom"])
+        self.assertEqual(network.call_count, 2)
+        profile.appearance.assert_called_once_with("dark")
+        self.assertEqual(panel.call_args.args[-1], "bloom")
+        share = self.home / ".local/share"
+        for mode, group in (("light", "images"), ("dark", "images_dark")):
+            path = share / f"wallpapers/PlasmaW11Bloom/contents/{group}/3840x2400.jpg"
+            self.assertEqual(path.read_bytes(), images[mode])
+            defaults = share / "plasma/look-and-feel" / profile.themes.package(mode) / "contents/defaults"
+            self.assertIn("[Wallpaper]\nImage=PlasmaW11Bloom", defaults.read_text())
+        # A switch to light in Quick Settings survives both an update and an explicit reapply.
+        profile.install(args)
+        self.assertEqual(backups.read_json(active), first)
+        profile.appearance.assert_called_once_with("dark")
+        panel.assert_called_once()
+        args.reapply = True
+        profile.install(args)
+        profile.appearance.assert_called_with("light")
+        self.assertEqual(panel.call_args.args[-1], "bloom")
+        self.assertEqual(network.call_count, 2)
+
+    def test_bloom_download_failure_leaves_desktop_untouched_and_sky_works_offline(self):
+        args, active, ui, _, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        args.wallpaper = None
+        with patch("profile.themes.urlopen", side_effect=OSError("offline")) as network:
+            with self.assertRaisesRegex(RuntimeError, "--bloom-dir.*--wallpaper sky"):
+                profile.install(args)
+            self.assertFalse(active.exists())
+            panel.assert_not_called()
+            profile.appearance.assert_not_called()
+            args.wallpaper = "sky"
+            profile.install(args)
+            network.assert_called_once()
+        self.assertFalse(backups.read_json(active)["bloom"])
+        self.assertEqual(panel.call_args.args[-1], "sky")
+
+    def test_local_bloom_needs_no_wallpaper_flag_or_network(self):
+        args, active, ui, _, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        args.wallpaper = None
+        args.bloom_dir = self.home / "offline"
+        args.bloom_dir.mkdir()
+        hashes = {}
+        for mode in profile.themes.MODES:
+            (args.bloom_dir / f"{mode}.jpg").write_bytes(mode.encode())
+            hashes[mode] = hashlib.sha256(mode.encode()).hexdigest()
+        with patch.dict(profile.themes.BLOOM_SHA256, hashes), patch("profile.themes.urlopen") as network:
+            profile.install(args)
+            self.assertEqual(backups.read_json(active)["wallpaper"], "bloom")
+            args.wallpaper = "sky"
+            with self.assertRaisesRegex(RuntimeError, "--bloom-dir"):
+                profile.install(args)
+            network.assert_not_called()
+        panel.assert_called_once()
+
+    def test_defaults_update_keeps_existing_sky_light_layout_and_restore_point(self):
+        args, active, ui, _, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        original = backups.read_json(active)
+        previous = dict(original, revision="before-bloom-default")
+        backups.save_json(active, previous)
+        args.wallpaper = None
+        profile.theme_mode.return_value = "light"
+        with patch("profile.themes.urlopen") as network, patch("profile.capture") as capture:
+            profile.verify.side_effect = RuntimeError("failed check")
+            with self.assertRaisesRegex(RuntimeError, "failed check"):
+                profile.install(args)
+            self.assertEqual(backups.read_json(active), previous)
+            profile.verify.side_effect = None
+            with redirect_stdout(io.StringIO()) as output:
+                profile.install(args)
+            self.assertIn("Windows 11 Light · fondo: Sky adaptable", output.getvalue())
+            self.assertEqual(backups.read_json(active), original)
+            with patch("profile.save_json", side_effect=AssertionError("unexpected rewrite")):
+                profile.install(args)
+            network.assert_not_called()
+            capture.assert_not_called()
+        profile.appearance.assert_called_once()
+        panel.assert_called_once()
+        profile.configure_kwin.assert_called_once()
 
     def test_sushi_install_requires_consent_and_a_working_service(self):
         args, active, ui, proc, panel = self.simulated_session()
