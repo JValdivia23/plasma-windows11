@@ -15,6 +15,7 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 | Teclas | Acción |
 |---|---|
 | `Win` y escribir | Inicio. Busca «explorador», «configuracion», «recortes», «bloc de notas» o «administrador de tareas». |
+| `Win` y escribir `Word`, `Excel` o `PowerPoint` | Buscar WordCraft, GridCraft o DeckCraft. Si falta la aplicación, aparece la opción de instalarla desde ArtCraft Launcher. |
 | `Win+E` · `Win+1` · `Win+2` | Abrir Nautilus · activar Archivos · activar el navegador predeterminado. |
 | `Win+3` | Abrir la Tienda (Shelly) cuando está integrada y se conservan los atajos numéricos de Plasma. |
 | `Win+I` · `Win+R` · `Win+S` | Preferencias del sistema · ejecutar con KRunner · buscar con KRunner. |
@@ -46,13 +47,17 @@ Shelly sustituye a Discover en los favoritos del perfil. CachyOS Package Install
 
 ### ArtCraft y aplicaciones de oficina
 
-Los tres perfiles anclan **ArtCraft Launcher** en la primera fila de Inicio. Es el único paquete de la suite que solicita el instalador. Ábrelo y elige las aplicaciones que quieras. Las que ya tengas también funcionan. Windows 11 claro y oscuro usan el tema de iconos **Plasma W11**:
+Los tres perfiles anclan **ArtCraft Launcher** en la primera fila de Inicio. Es el único paquete de la suite que solicita el instalador. Desde la primera búsqueda, escribe uno de estos nombres en **Inicio → Todo** (*All*) o en **KRunner** (`Win+S`):
 
-| Aplicación que se abre | Icono y búsqueda | Uso |
-|---|---|---|
-| WordCraft | Word · W azul | Documentos |
-| GridCraft | Excel · X verde | Hojas de cálculo |
-| DeckCraft | PowerPoint · P naranja | Presentaciones |
+| Busca | Si falta la aplicación | Icono | Uso |
+|---|---|---|---|
+| Word | Instalar WordCraft | W azul | Documentos |
+| Excel | Instalar GridCraft | X verde | Hojas de cálculo |
+| PowerPoint | Instalar DeckCraft | P naranja | Presentaciones |
+
+Selecciona la sugerencia para abrir **ArtCraft Launcher**. En el catálogo, pulsa `Ctrl+K`, busca el nombre que indica el resultado y pulsa **Install** si quieres instalarla. El gestor 0.21.1 abre el catálogo general. Buscar o seleccionar un resultado no instala nada. La siguiente búsqueda comprueba cada aplicación por separado: si ya está instalada desaparece su sugerencia y, si la quitas, vuelve a aparecer.
+
+El complemento de KRunner se activa bajo demanda para estas búsquedas exactas, también con `Microsoft` delante o `Power Point` separado. Comprueba los accesos de usuario y de sistema en las rutas XDG locales, sin consultar la red. Se cierra tras 20 segundos de inactividad. El filtro **Aplicaciones** de Inicio se reserva para aplicaciones instaladas.
 
 Los iconos aparecen en Inicio y en la barra al abrir o anclar cada aplicación. Se usan los identificadores `ai.storyteller.wordcraft`, `ai.storyteller.gridcraft` y `ai.storyteller.deckcraft`. Plasma reconoce las nuevas instalaciones sin volver a ejecutar el perfil. Los nombres, las asociaciones de archivos, los ejecutables y el catálogo interno de ArtCraft se conservan. No se crean accesos a aplicaciones ausentes. Para ver los iconos originales, cambia **Iconos** a **Breeze** en Preferencias del sistema.
 
@@ -60,7 +65,7 @@ Los paquetes nativos de Arch incluyen `Word`, `Excel` y `PowerPoint` como térmi
 
 El instalador reutiliza el acceso `ai.storyteller.artcraft-launcher.desktop` cuando está disponible. Si falta, busca el gestor en los repositorios configurados. En su ausencia, `--install-deps` descarga el [paquete oficial de ArtCraft Launcher 0.21.1](https://github.com/storytold/craft-launcher/releases/tag/v0.21.1) para `x86_64` o `aarch64` (unos 18 MB), comprueba el tamaño y SHA-256 fijados en `src/artcraft.py` y solicita confirmación con `sudo pacman -U --needed`. Se respeta la política de firmas de `pacman`. El paquete local se actualiza por separado; el perfil no añade repositorios ni sustituye un gestor existente.
 
-Para omitir la instalación del gestor o retirar su anclaje del perfil, añade `--no-artcraft-launcher` al comando de instalación. Se respetan los anclajes previos del usuario. Los iconos forman parte del tema incluso si prefieres instalar las aplicaciones por tu cuenta.
+Para omitir la instalación del gestor o retirar su anclaje y las sugerencias del perfil, añade `--no-artcraft-launcher` al comando de instalación. Se respetan los anclajes previos del usuario. Los iconos forman parte del tema incluso si prefieres instalar las aplicaciones por tu cuenta.
 
 ### Energía y batería
 
@@ -134,7 +139,7 @@ Cada aplicación del instalador guarda los archivos de usuario afectados, su est
    ./uninstall.sh
    ```
 
-   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de batería o desplazamiento conservan los favoritos globales. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
+   `./restore.sh` revierte únicamente la última aplicación del perfil. `./restore.sh --snapshot ID` vuelve a una copia concreta de la cadena activa; usa el nombre de su carpeta como ID y añade `--dry-run` para comprobarla antes. `./restore.sh --original` equivale a `./uninstall.sh`. Si Plasma, KWin, KActivities o KGlobalAccel siguen activos, el script se detiene para evitar que sobrescriban los cambios. Las actualizaciones exclusivas de batería, desplazamiento o búsqueda de ArtCraft conservan los favoritos globales. En `~/.config/kcminputrc` se restauran solo las claves `NaturalScroll` de los grupos modificados, de modo que se mantienen las demás preferencias de entrada.
 4. Sal de la consola y vuelve a la pantalla de acceso. Comprueba el panel, los favoritos y los atajos al entrar.
 
 La restauración conserva el proyecto, las copias y los paquetes instalados, entre ellos Nautilus, GVfs, Shelly, ArtCraft Launcher y las aplicaciones elegidas en ArtCraft. Las preferencias de Shelly se conservan si el usuario o la aplicación han modificado el archivo inicial. Se recuperan solo las filas globales de favoritos de aplicaciones de KActivities. El resto de las actividades y el historial permanecen en su base de datos. Si la aplicación del perfil se interrumpe, corrige el problema y repite el comando o utiliza la copia inicial.
@@ -153,7 +158,7 @@ En la Surface Go 3 se comprobó el desplazamiento natural del Type Cover antes y
 
 Las pruebas de la Tienda cubren la detección de Shelly, las búsquedas, el icono, los anclajes, las acciones del lanzador y la reversión con preferencias modificadas. En la Surface se abrió `shelly 3.4.3-1` con `Win+3` y se comprobó la búsqueda «tienda» en inglés.
 
-Las pruebas de ArtCraft cubren la detección, la integridad del paquete, el anclaje del gestor, la búsqueda y la restauración tras instalar aplicaciones por separado. En sesiones aisladas se comprobaron las ventanas Wayland de ArtCraft Launcher 0.21.1, WordCraft 0.21.0, GridCraft 0.20.0 y DeckCraft 0.20.0, y la resolución de iconos con el gestor de tareas de Plasma 6.8.4. En la Surface se instaló el gestor y se abrió su catálogo desde Inicio.
+Las pruebas de ArtCraft cubren la detección, la integridad del paquete, el anclaje del gestor y la restauración. Incluyen las ocho combinaciones de aplicaciones instaladas y la activación por D-Bus con un gestor simulado. En sesiones aisladas se comprobaron los resultados de Milou en inglés y español, las ventanas Wayland de ArtCraft Launcher 0.21.1, WordCraft 0.21.0, GridCraft 0.20.0 y DeckCraft 0.20.0, y la resolución de iconos con el gestor de tareas de Plasma 6.8.4. En la Surface se instaló el gestor y se abrió su catálogo desde Inicio.
 
 La prueba de traducciones comprueba las etiquetas y las ayudas de la batería para `es_ES`, `es_MX`, `es_CO`, `es_PE` y `es_AR`. Cuando están disponibles Qt Quick Test y los módulos de Plasma 6.8, Python también abre el componente QML fuera de pantalla con formatos de España y México. Usa `localedef` en una carpeta temporal y datos simulados, sin conectarse a la sesión ni a la batería real.
 

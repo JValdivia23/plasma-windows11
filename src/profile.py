@@ -161,6 +161,8 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
         require(store.installed(APPS), "Falta Shelly. Revisa el paquete shelly y su lanzador.")
         data[store.LAUNCHER] = store.launcher(APPS / store.APP)
         data[store.ICON] = (ASSETS / "store.svg").read_bytes()
+    if options.get("artcraft_search"):
+        data.update(artcraft.search_files(HOME))
     service = FILE_MANAGER_SERVICE
     require(service.exists() and re.search(r"^Exec=(/usr/bin/)?nautilus ", service.read_text(), re.M),
             "El servicio de Nautilus no coincide con el de Arch.")
@@ -168,9 +170,17 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
     return data
 
 
+def refresh_search():
+    dbus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.ReloadConfig")
+    # Make already-open Milou and KRunner models discover the new plugin without
+    # restarting Plasma or changing the user's list of enabled/favorite runners.
+    run("gdbus", "emit", "--session", "--object-path", "/krunnerrc", "--signal",
+        "org.kde.kconfig.notify.ConfigChanged", "{'Plugins': [b'plasma-w11-artcraftEnabled']}")
+
+
 def refresh_apps():
     run("kbuildsycoca6", "--noincremental", timeout=60)
-    dbus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.ReloadConfig")
+    refresh_search()
     # xdg-mime default in some Arch builds still calls the Qt 5 `qtpaths` binary.
     kset("mimeapps.list", "Default Applications", "inode/directory", "org.gnome.Nautilus.desktop;")
     require(run("xdg-mime", "query", "default", "inode/directory") == "org.gnome.Nautilus.desktop",
@@ -387,6 +397,9 @@ def verify(active):
         print("Panel táctil: desplazamiento natural")
     for name, raw in payload(active).items():
         require(safe_path(name).read_bytes() == raw, f"Ha cambiado {name}. Revisa el archivo antes de reaplicar.")
+    if active.get("artcraft_search"):
+        artcraft.verify_search()
+        print("Búsqueda de ArtCraft: Word → WordCraft · Excel → GridCraft · PowerPoint → DeckCraft")
     Shortcuts().verify()
     if active.get("battery"):
         battery.check(battery.tray(shell), active["battery"])
@@ -489,7 +502,8 @@ def install(args):
     # installer change and must not invalidate an otherwise current installation.
     mode = theme_mode()
     options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper,
-               "artcraft_launcher": args.artcraft_launcher, "natural_scroll": True,
+               "artcraft_launcher": args.artcraft_launcher, "artcraft_search": args.artcraft_launcher,
+               "natural_scroll": True,
                "battery": previous.get("battery") or battery.initial_mode(shell),
                "bloom": wallpaper == "bloom" or previous.get("bloom", False),
                **splash_settings(previous)}
@@ -503,7 +517,7 @@ def install(args):
     print("Tienda:", "Shelly · Inicio y barra de tareas" if options["shelly"] else
           "sin integración de Shelly · Discover en Inicio si está disponible")
     if args.artcraft_launcher:
-        print("ArtCraft Launcher · Inicio · elige las aplicaciones desde el gestor")
+        print("ArtCraft Launcher · Inicio y sugerencias al buscar Word, Excel o PowerPoint")
     if release:
         print(f"ArtCraft Launcher {artcraft.VERSION} ({release}) · paquete oficial de GitHub "
               "· verificación SHA-256 antes de pacman -U", flush=True)
@@ -524,6 +538,8 @@ def install(args):
     data = payload(options, download=args.wallpaper == "bloom", dry_run=args.dry_run,
                    bloom_dir=args.bloom_dir)
     changes = store_changes(options["shelly"], previous)
+    if not options["artcraft_search"]:
+        changes.update({name: None for name in artcraft.SEARCH_FILES.intersection(previous.get("managed", []))})
     names = validate_files(data, previous) | changes.keys()
     input_file = safe_path(touchpad.FILE)
     groups = touchpad.pending(input_file)
@@ -542,6 +558,24 @@ def install(args):
             touchpad.configure(input_file, groups)
         verify(previous)
         print("Panel táctil actualizado." if groups else "Perfil ya aplicado. Sin cambios.")
+        return
+    # Earlier profiles already pinned the launcher. Add just its search provider
+    # when the existing installation is otherwise current.
+    if (not args.reapply and previous.get("complete") and options["artcraft_search"]
+            and not previous.get("artcraft_search") and not changes and not groups
+            and all(previous.get(k) == v for k, v in options.items() if k not in ("revision", "artcraft_search"))
+            and all(safe_path(k).is_file() and safe_path(k).read_bytes() == v
+                    for k, v in data.items() if k not in artcraft.SEARCH_FILES)):
+        snapshot = capture(artcraft.SEARCH_FILES)
+        active = dict(previous, **options, latest=snapshot, complete=False,
+                      managed=sorted(set(previous["managed"]) | artcraft.SEARCH_FILES))
+        save_json(ACTIVE, active)
+        for name in artcraft.SEARCH_FILES:
+            write(safe_path(name), data[name], 0o644)
+        refresh_search()
+        verify(active)
+        active["complete"] = True
+        save_json(ACTIVE, active)
         return
     snapshot = capture(names, layout=shell("dumpCurrentLayoutJS"), touchpad_groups=groups)
     managed = set(data)
@@ -595,7 +629,7 @@ def main():
     add.add_argument("--shelly", action=argparse.BooleanOptionalAction,
                      help="Integrar Shelly como tienda (por defecto, si está instalado o en pacman)")
     add.add_argument("--artcraft-launcher", action=argparse.BooleanOptionalAction, default=True,
-                     help="Instalar y anclar solo ArtCraft Launcher. Los iconos forman parte del tema.")
+                     help="Instalar y anclar solo ArtCraft Launcher y sugerir aplicaciones en la búsqueda.")
     add.add_argument("--wallpaper", choices=themes.WALLPAPERS,
                      help="Fondo adaptable: sky (incluido) o bloom (descarga verificada). Conserva la elección previa.")
     add.add_argument("--bloom-dir", type=Path, help="Leer light.jpg y dark.jpg verificados de una carpeta local")

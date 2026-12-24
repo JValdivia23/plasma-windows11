@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Service
+X-KDE-ServiceTypes=Plasma/Runner
+Name=ArtCraft Launcher
+Comment=Suggest WordCraft, GridCraft and DeckCraft when searching for Word, Excel and PowerPoint
+Comment[es]=Sugerir WordCraft, GridCraft y DeckCraft al buscar Word, Excel y PowerPoint
+Icon=ai.storyteller.artcraft-launcher
+X-KDE-PluginInfo-Name=plasma-w11-artcraft
+X-KDE-PluginInfo-License=GPL-3.0
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=org.plasmaw11.ArtCraftSearch
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Min-Letter-Count=4
+X-Plasma-Runner-Match-Regex=(?i)^(?:Microsoft +)?(?:Word|Excel|Power *Point)$

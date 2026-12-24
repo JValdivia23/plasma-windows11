@@ -2,13 +2,20 @@
 import hashlib
 from pathlib import Path
 import platform
+import shlex
 import shutil
 import subprocess
 import tempfile
 from urllib.request import urlopen
 
-PACKAGE = "ai.storyteller.artcraft-launcher"
+import artcraft_search as search
+
+PACKAGE = search.LAUNCHER
 APP = PACKAGE + ".desktop"
+RUNNER = ".local/share/krunner/dbusplugins/plasma-w11-artcraft.desktop"
+SERVICE = f".local/share/dbus-1/services/{search.SERVICE}.service"
+SCRIPT = ".local/share/plasma-windows11/artcraft_search.py"
+SEARCH_FILES = {RUNNER, SERVICE, SCRIPT}
 VERSION = "0.21.1"
 RELEASE = f"https://github.com/storytold/craft-launcher/releases/download/v{VERSION}/"
 # Official Arch packages from the release's SHA256SUMS.txt, pinned per architecture.
@@ -19,23 +26,30 @@ PACKAGES = {
 
 
 def installed():
-    from gi.repository import GioUnix, GLib
+    return search.desktop(PACKAGE, strict=True) is not None
 
-    # Respect XDG precedence, including user installations and exported Flatpaks.
-    # Re-read the actual file after pacman; GIO's app index may still be cached.
-    for folder in (GLib.get_user_data_dir(), *GLib.get_system_data_dirs()):
-        path = Path(folder) / "applications" / APP
-        if not path.exists():
-            continue
+
+def search_files(home):
+    script = shlex.quote(str(home / SCRIPT))
+    service = f"[D-BUS Service]\nName={search.SERVICE}\nExec=/usr/bin/python3 -IB {script}\n"
+    return {RUNNER: (Path(__file__).resolve().parents[1] / "desktop" / Path(RUNNER).name).read_bytes(),
+            SERVICE: service.encode(), SCRIPT: Path(search.__file__).read_bytes()}
+
+
+def verify_search():
+    from gi.repository import Gio, GLib
+
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    for alias in search.APPS:
         try:
-            entry = GioUnix.DesktopAppInfo.new_from_filename(str(path))
-        except TypeError:  # Invalid desktop file or missing Exec/TryExec.
-            entry = None
-        if entry and not entry.get_is_hidden() and entry.should_show():
-            return True
-        raise RuntimeError(f"Revisa el acceso oculto o incompleto de ArtCraft: {path}. "
-                           "Para conservarlo sin anclarlo, usa --no-artcraft-launcher.")
-    return False
+            result = bus.call_sync(search.SERVICE, "/runner", search.INTERFACE, "Match",
+                                   GLib.Variant("(s)", (alias,)), GLib.VariantType("(a(sssida{sv}))"),
+                                   Gio.DBusCallFlags.NONE, 5000, None)
+        except GLib.Error as error:
+            raise RuntimeError(f"No responde la búsqueda de ArtCraft: {error}") from error
+        expected = [alias] if search.offer(alias) else []
+        if [row[0] for row in result.unpack()[0]] != expected:
+            raise RuntimeError(f"Revisa el resultado de ArtCraft para {alias}.")
 
 
 def select(missing):

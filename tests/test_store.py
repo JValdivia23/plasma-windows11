@@ -140,7 +140,7 @@ class StoreTests(unittest.TestCase):
             db.execute("CREATE TABLE ResourceLink(usedActivity,initiatingAgent,targettedResource)")
             db.execute("INSERT INTO ResourceLink VALUES (':global',?,?)", (backups.AGENT, "applications:" + store.DISCOVER))
         self.enterContext(patch.multiple(backups, HOME=self.home, STATE=state, ACTIVE=active, DATABASE=database))
-        self.enterContext(patch.multiple(profile, APPS=self.apps, SHARE=self.home / ".local/share",
+        self.enterContext(patch.multiple(profile, HOME=self.home, APPS=self.apps, SHARE=self.home / ".local/share",
                                          FILE_MANAGER_SERVICE=service, STATE=state, ACTIVE=active))
         self.enterContext(patch.object(store, "UI", ui))
         self.enterContext(patch("shortcuts.Shortcuts"))
@@ -252,6 +252,10 @@ class StoreTests(unittest.TestCase):
         self.assertIn(store.APP, pins)
         first = active.read_bytes()
         self.assertTrue(json.loads(first)["added_artcraft_pin"])
+        search = artcraft.search_files(self.home)
+        self.assertTrue(artcraft.SEARCH_FILES.issubset(json.loads(first)["managed"]))
+        for name, data in search.items():
+            self.assertEqual((self.home / name).read_bytes(), data)
         icons = list((self.home / ".local/share/icons/PlasmaW11/apps").glob("ai.storyteller.*.svg"))
         self.assertEqual(len(icons), 3)
         local = self.home / ".local/share/applications/ai.storyteller.wordcraft.desktop"
@@ -264,12 +268,49 @@ class StoreTests(unittest.TestCase):
         args.artcraft_launcher = False
         profile.install(args)
         self.assertNotIn(artcraft.APP, panel.call_args.args[2])
+        self.assertFalse(any((self.home / name).exists() for name in search))
         self.assertTrue(all(icon.exists() for icon in icons))
         proc.side_effect = None
         proc.return_value.returncode = 1
         backups.restore(False, False)
         self.assertEqual(active.read_bytes(), first)
+        for name, data in search.items():
+            self.assertEqual((self.home / name).read_bytes(), data)
         backups.restore(True, False)
+        self.assertFalse(any((self.home / name).exists() for name in search))
         self.assertFalse(any(icon.exists() for icon in icons))
         self.assertTrue(entry.exists())
         self.assertEqual(local.read_bytes(), b"X-ArtCraft-Launcher=true\n")
+
+    def test_add_search_to_previous_profile_without_reapplying_desktop(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        args.artcraft_launcher = True
+        self.enterContext(patch("artcraft.installed", return_value=True))
+        profile.install(args)
+        previous = json.loads(active.read_text())
+        del previous["artcraft_search"]
+        previous["revision"] = "previous"
+        for name in artcraft.SEARCH_FILES:
+            previous["managed"].remove(name)
+            (self.home / name).unlink()
+        backups.save_json(active, previous)
+        with patch("profile.refresh_search") as reload:
+            args.dry_run = True
+            profile.install(args)
+            self.assertEqual(json.loads(active.read_text()), previous)
+            args.dry_run = False
+            profile.install(args)
+            profile.install(args)
+            reload.assert_called_once()
+        panel.assert_called_once()
+        self.assertEqual(set(backups.restore_plan(False)[1]), artcraft.SEARCH_FILES)
+        self.assertTrue(json.loads(active.read_text())["artcraft_search"])
+        proc.return_value.returncode = 1
+        with closing(sqlite3.connect(backups.DATABASE)) as db, db:
+            db.execute("INSERT INTO ResourceLink VALUES (':global',?,?)", (backups.AGENT, "custom"))
+        backups.restore(False, False)
+        self.assertIn("custom", backups.favorites())
+        self.assertEqual(json.loads(active.read_text()), previous)
+        self.assertFalse(any((self.home / name).exists() for name in artcraft.SEARCH_FILES))
