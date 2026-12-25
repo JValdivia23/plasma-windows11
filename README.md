@@ -64,6 +64,10 @@ The profile keeps your language, keyboard layout, and display scaling. It enable
 
 **Copy and paste with `Super` is on by default.** Capture a region with `Win+Shift+S` and press `Win+V` in Konsole. The shell gets a private temporary path. Supported chat clients receive their image attachment shortcut. The profile unbinds Klipper’s `Win+V` and requests `sudo` for the keyboard service. To keep KDE’s shortcuts, add `--no-xremap` to both commands. [Terminals, permissions, and restoration](docs/guide.md#copy-and-paste-with-xremap).
 
+### Optional microphone for video calls
+
+On a MateBook D14 with PipeWire and WirePlumber, `./audio.sh` adds **Clear Voice (RNNoise)** with noise suppression, gain, and a peak limiter. Select it in your calling app to start processing. Your original microphone and output stay available. Install it separately without reapplying the desktop profile. [Packages, testing, and removal](docs/guide.md#microphone-for-video-calls).
+
 ## Shortcuts
 
 | Keys | Action |
@@ -84,6 +88,8 @@ The profile keeps your language, keyboard layout, and display scaling. It enable
 When an app has focus, `Alt+F4` closes its window. [See all shortcuts](docs/guide.md#using-the-desktop).
 
 ## Restore your desktop
+
+If you installed the optional microphone, remove it separately with `./audio.sh --stock`.
 
 To restore just the KDE system tray or battery indicator, run `./tray.sh --stock` or `./battery.sh --stock` in your current session. Run the same command without `--stock` to re-enable the profile’s version.
 

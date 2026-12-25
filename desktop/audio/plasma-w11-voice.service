@@ -1,0 +1,14 @@
+[Unit]
+Description=Plasma W11 - RNNoise voice microphone
+PartOf=graphical-session.target pipewire.service
+After=pipewire.service wireplumber.service
+Requires=pipewire.service
+
+[Service]
+Type=exec
+Environment=LADSPA_PATH=/usr/lib/ladspa
+ExecStart=/usr/bin/pipewire -c %h/.local/share/plasma-windows11/voice.conf
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+Slice=session.slice

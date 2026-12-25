@@ -241,6 +241,31 @@ Para la MateBook, copia el directorio del proyecto y cambia `surface-go3` por `h
 - Dolphin continúa disponible. `inode/directory`, el servicio D-Bus `org.freedesktop.FileManager1`, las ubicaciones de Inicio y el primer anclaje apuntan a Nautilus. Las aplicaciones con un explorador integrado o llamadas directas a otro programa pueden abrir sus propios diálogos.
 - Los controles de ventana de GTK/libadwaita y algunas aplicaciones los dibuja la propia aplicación. Se conservan el idioma, las fuentes instaladas, el teclado, la configuración de pantalla, la red, los controladores, el arranque y el inicio de sesión. En la bandeja siguen disponibles los módulos de Plasma.
 
+## Micrófono para videollamadas
+
+En la MateBook D14 con CachyOS, abre Konsole en la cuenta que usará las llamadas. Este módulo es independiente de los tres perfiles. Requiere Python, systemd de usuario, las rutas XDG habituales y una sesión con `pipewire`, `pipewire-audio` y `wireplumber` funcionando. Mantén `pipewire-pulse` si ya lo usan tus aplicaciones. Con los repositorios de Arch al día, instala solo los dos complementos LADSPA:
+
+```sh
+cd ~/Projects/plasma-windows11
+sudo pacman -S --needed noise-suppression-for-voice swh-plugins
+./audio.sh --list
+./audio.sh --dry-run --lang es
+./audio.sh --lang es
+./audio.sh --check
+```
+
+`*` señala la entrada predeterminada si es física. En la primera instalación se usa esa entrada. Si no hay asterisco o quieres el micrófono integrado en lugar de unos auriculares, añade `--source NOMBRE` a la simulación y a la instalación. Copia el nombre exacto de `--list`, por ejemplo `alsa_input.…`. El filtro espera a ese dispositivo si se desconecta. Para cambiarlo, repite `./audio.sh --source NOMBRE`. También puedes elegir el micrófono original de los auriculares directamente en la app. Se conservan los ajustes anteriores al omitir opciones.
+
+En la aplicación de videollamadas selecciona **Voz clara (RNNoise)** como entrada. `--lang en` lo llama **Clear Voice (RNNoise)**. El idioma inicial sigue la sesión. Conserva la salida habitual. Desactiva la supresión de ruido y la ganancia automática de la app si es posible. Con altavoces, conserva la cancelación de eco de la app: este filtro solo procesa el micrófono. Si la app obliga a aplicar otro filtro, compara también con la entrada física.
+
+**Prueba en la Huawei.** Con permiso de la persona que habla, usa el medidor de la aplicación o una llamada de prueba. A la misma distancia y sin cambiar los volúmenes, compara unos segundos de silencio con ventilador, una frase en voz baja y otra fuerte con ambas entradas. Comprueba que bajen los ruidos en las pausas, se entiendan los inicios de palabra y la voz fuerte no distorsione. Si queda baja, prueba `./audio.sh --gain-db 9`; si queda alta, `./audio.sh --gain-db 3` (opciones: 0, 3, 6, 9 y 12). Cambia los ajustes fuera de una llamada. El limitador no repara la distorsión del propio micrófono. Evita amplificar por encima del 100 % después del filtro.
+
+`./audio.sh --check` comprueba los archivos, el inicio automático, el proceso y la conexión a la entrada elegida. Durante la prueba debe indicar `running`; al cerrar todos los consumidores, incluidos los medidores, `idle` o `suspended`. Comprueba los auriculares y repite la verificación tras cerrar y abrir sesión. Si falla, revisa `./audio.sh --list` y `journalctl --user -u plasma-w11-voice.service -n 20`. Para recuperar la conexión tras un fallo del servidor, repite `./audio.sh`.
+
+**Funcionamiento y retirada.** `plasma-w11-voice.service` ejecuta un cliente de PipeWire al iniciar la sesión gráfica. Un enlace pasivo alimenta RNNoise en mono a 48 kHz, sin puerta de voz, seguido del limitador con anticipación de SWH (+6 dB iniciales, techo de −2 dBFS). El script no cambia el dispositivo predeterminado, los volúmenes ni el servidor. La voz se procesa localmente. Vuelve a elegir el micrófono físico en la app y ejecuta `./audio.sh --stock` para detener el servicio y quitar sus tres archivos en `~/.local/share/`: `plasma-windows11/voice.conf`, `systemd/user/plasma-w11-voice.service` y `systemd/user/graphical-session.target.d/plasma-w11-voice.conf`. Se conservan los paquetes. El script se detiene si detecta ediciones locales. `./uninstall.sh` y `./restore.sh` gestionan el escritorio por separado.
+
+**Prueba aislada opcional.** Con `espeak-ng` y los dos complementos, ejecuta `python3 -B tests/audio_pipewire.py`. Usa un servidor temporal, WirePlumber solo con políticas y voz sintética en español. Mide RMS en ruido solo (ruido uniforme y zumbido a 120 Hz), frase con ruido y frase limpia, además del pico con voz fuerte y la CPU del proceso del filtro. Comprueba el reposo y la reconexión sin dispositivos físicos. Los resultados con ruido estacionario en las pausas no miden el ruido residual durante el habla. La acústica, el consumo en la D14 y la calidad de las llamadas requieren una prueba en el equipo.
+
 ## Volver atrás
 
 Cada aplicación del instalador guarda los archivos de usuario afectados, su estado de existencia, sumas SHA-256, favoritos globales de aplicaciones, la distribución de Plasma y el inventario de paquetes. Se guardan en `~/.local/state/plasma-windows11/snapshots/`; `active.json` identifica la copia inicial y la última. **Conserva esa carpeta**. El perfil puede tocar archivos compartidos con otras preferencias, como `kwinrc`, `kdeglobals`, `ksplashrc`, los valores de `kdedefaults/`, los marcadores de GTK y `mimeapps.list`. Restaurar recupera la versión completa de esos archivos y de los favoritos globales; primero se conserva otra copia del estado que se va a sustituir.

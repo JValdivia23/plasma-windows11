@@ -241,6 +241,31 @@ For the MateBook, copy the project directory and replace `surface-go3` with `hua
 - Dolphin stays available. `inode/directory`, the `org.freedesktop.FileManager1` D-Bus service, locations in Start, and the first taskbar pin point to Nautilus. Apps with an embedded file browser or direct calls to another program can open their own dialogs.
 - GTK/libadwaita apps and some other programs draw their own window controls. The profile preserves your language, installed fonts, keyboard layout, display settings, network, drivers, boot configuration, and login settings. Plasma modules remain available in the system tray.
 
+## Microphone for video calls
+
+On a MateBook D14 running CachyOS, open Konsole in the account used for calls. This module is independent of all three desktop profiles. It requires Python, user systemd, standard XDG paths, and a working session with `pipewire`, `pipewire-audio`, and `wireplumber`. Keep `pipewire-pulse` if your apps use it. With up-to-date Arch repositories, install just the two LADSPA plugins:
+
+```sh
+cd ~/Projects/plasma-windows11
+sudo pacman -S --needed noise-suppression-for-voice swh-plugins
+./audio.sh --list
+./audio.sh --dry-run --lang en
+./audio.sh --lang en
+./audio.sh --check
+```
+
+`*` marks the default input if it is a physical device. The first installation uses this input. If there’s no star or you want the internal microphone instead of a headset, add `--source NAME` to both preview and installation. Copy the exact name from `--list`, such as `alsa_input.…`. The filter waits for that device if you disconnect it. To switch devices, rerun `./audio.sh --source NAME`. You can also select the headset’s original microphone directly in the app. Omitted options keep their previous settings.
+
+Choose **Clear Voice (RNNoise)** as the input in your calling app. `--lang es` labels it **Voz clara (RNNoise)**. The initial language follows the session. Keep your usual output. Disable the app’s noise suppression and automatic gain if possible. With speakers, keep the app’s echo cancellation enabled: this filter processes only the microphone. If the app requires another filter, compare with the physical input too.
+
+**Test on the Huawei.** With the speaker’s permission, use the app’s input meter or a test call. Keep the same distance and volume settings. Compare a few seconds of silence with a fan running, a quiet phrase, and a loud one on both inputs. Listen for quieter pauses, clear beginnings of words, and undistorted loud speech. For more gain try `./audio.sh --gain-db 9`; for less, `./audio.sh --gain-db 3` (choices: 0, 3, 6, 9, and 12). Adjust settings between calls. The limiter cannot repair distortion at the microphone. Avoid boosting the volume above 100% after the filter.
+
+`./audio.sh --check` verifies the files, autostart, process, and connection to the chosen input. Look for `running` during testing and `idle` or `suspended` after closing all consumers, including input meters. Check your headset and repeat verification after logging out and back in. For troubleshooting, see `./audio.sh --list` and `journalctl --user -u plasma-w11-voice.service -n 20`. To recover the connection after a server failure, rerun `./audio.sh`.
+
+**Operation and removal.** `plasma-w11-voice.service` runs a PipeWire client at graphical login. A passive link feeds mono 48 kHz audio through RNNoise with voice gating off, then SWH’s lookahead limiter (initial gain +6 dB, ceiling −2 dBFS). The script leaves defaults, volumes, and the server unchanged. Audio processing is local. Select the physical microphone again in the app and run `./audio.sh --stock` to stop the service and remove its three files under `~/.local/share/`: `plasma-windows11/voice.conf`, `systemd/user/plasma-w11-voice.service`, and `systemd/user/graphical-session.target.d/plasma-w11-voice.conf`. Packages stay installed. The script stops if it detects local edits. `./uninstall.sh` and `./restore.sh` manage the desktop separately.
+
+**Optional isolated test.** With `espeak-ng` and both plugins, run `python3 -B tests/audio_pipewire.py`. It uses a temporary server, policy-only WirePlumber, and synthetic Spanish speech. It measures RMS for noise alone (uniform noise and a 120 Hz hum), speech with noise, and clean speech, plus the peak with loud speech and CPU usage of the filter process. It checks idle behavior and reconnection without physical devices. Stationary noise measured in pauses does not measure residual noise during speech. Acoustics, D14 power use, and call quality need testing on the laptop.
+
 ## Restore your desktop
 
 When the installer applies changes, it records the affected user files, whether each file existed, SHA-256 checksums, global app favorites, the Plasma layout, and a package inventory. Snapshots live in `~/.local/state/plasma-windows11/snapshots/`. The `active.json` file identifies the original and most recent snapshots. **Keep this folder.** The profile can change files shared with other settings, including `kwinrc`, `kdeglobals`, `ksplashrc`, settings under `kdedefaults/`, GTK bookmarks, and `mimeapps.list`. Restoring a snapshot replaces those files in full and restores global favorites. The script first backs up the state it’s about to replace.

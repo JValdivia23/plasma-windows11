@@ -64,6 +64,10 @@ El perfil conserva el idioma, el teclado y la escala de pantalla. Activa el desp
 
 **Copiar y pegar con `Super` viene activado por defecto.** Haz un recorte con `Win+Mayús+S` y pulsa `Win+V` en Konsole. En el shell se pega una ruta temporal privada. En chats compatibles se solicita adjuntar la imagen. El perfil libera `Win+V` de Klipper y pide `sudo` para el servicio de teclado. Para conservar los atajos de KDE, añade `--no-xremap` a ambos comandos. [Terminales, permisos y restauración](docs/guia.md#copiar-y-pegar-con-xremap).
 
+### Micrófono opcional para videollamadas
+
+En la MateBook D14 con PipeWire y WirePlumber, `./audio.sh` añade **Voz clara (RNNoise)** con reducción de ruido, ganancia y limitador de picos. Se activa al elegirlo en la aplicación de llamadas. El micrófono original y la salida siguen disponibles. Se instala por separado, sin reaplicar el perfil. [Paquetes, prueba y retirada](docs/guia.md#micrófono-para-videollamadas).
+
 ## Atajos
 
 | Teclas | Acción |
@@ -84,6 +88,8 @@ El perfil conserva el idioma, el teclado y la escala de pantalla. Activa el desp
 Con una aplicación activa, `Alt+F4` cierra su ventana. [Ver todos los atajos](docs/guia.md#uso).
 
 ## Volver atrás
+
+Si instalaste el micrófono opcional, retíralo por separado con `./audio.sh --stock`.
 
 Para recuperar solo la bandeja o el indicador de batería de KDE, usa `./tray.sh --stock` o `./battery.sh --stock` en la sesión abierta. Ejecuta el mismo comando sin `--stock` para volver a activar la variante del perfil.
 
