@@ -1,0 +1,19 @@
+[Unit]
+Description=Plasma W11: paste clipboard images in terminals
+PartOf=plasma-w11-xremap-bridge.service
+After=plasma-kwin_wayland.service
+ConditionEnvironment=XDG_SESSION_TYPE=wayland
+
+[Service]
+Type=dbus
+BusName=org.plasmaw11.TerminalPaste
+RuntimeDirectory=plasma-w11-paste
+RuntimeDirectoryMode=0700
+UMask=0077
+ExecStartPre=/usr/bin/python3 -I -m pywayland.scanner -o %t/plasma-w11-paste -i /usr/share/plasma-wayland-protocols/keystate.xml /usr/share/plasma-wayland-protocols/fake-input.xml
+ExecStart=/usr/bin/python3 -IB %h/.local/share/plasma-windows11/paste.py
+ExecStopPost=-/usr/bin/qdbus6 org.kde.KWin /Scripting unloadScript plasma-w11-terminal-paste
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+Restart=on-failure
+RestartSec=3

@@ -438,9 +438,10 @@ def verify(active):
     keys = Shortcuts()
     keys.verify()
     if active.get("xremap"):
-        keys.check_clipboard()
+        keys.check_clipboard(installed=True)
         xremap.verify(active["xremap"])
         require(loaded("xremap"), "KWin no cargó el script de xremap.")
+        require(loaded(xremap.PASTE_SCRIPT), "KWin no cargó el pegado en terminales.")
     if active.get("file_preview"):
         keys.check_file_keys()
     if active.get("battery") or "compact_tray" in active:
@@ -611,37 +612,64 @@ def unload_xremap():
         dbus(KWIN, "/Scripting", "unloadScript", "xremap")
 
 
-def stage_install(previous, active):
+def stage_install(previous, active, keys):
     """Resolve the privileged change before modifying a working desktop."""
     old, new = previous.get("xremap"), active.get("xremap")
     if old and not new:
         xremap.disable(old)
         unload_xremap()
-    if not new or old:
+        if not xremap.legacy(previous):
+            keys.remove_terminal()
+        keys.set_klipper(previous.get("klipper"), restore=True)
+    if not new or (old and not xremap.legacy(previous)):
+        if new:
+            keys.set_klipper(active["klipper"], restore=False)
         save_json(ACTIVE, active)
-        return
-    # A fresh activation owns neither file yet. Keep the old profile usable
-    # if sudo is cancelled or the bridge fails to connect to KWin.
-    created = []
-    started = False
+        return False
+    # Fresh activation or upgrade from the original text-only bridge.
+    # Keep the previous profile usable if sudo or KWin refuses the change.
+    before = {}
+    started = configured = False
     try:
         for name, raw in xremap.user_files(new).items():
             path = safe_path(name)
+            if old and name in xremap.LEGACY_FILES and path.exists():
+                original = path.read_bytes()
+                if original != raw:
+                    before[path] = (original, path.stat().st_mode & 0o777)
+                    write(path, raw, 0o644)
+                continue
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("xb") as file:
-                created.append(path)
+                before[path] = None
                 file.write(raw)
-        xremap.configure(None, new)
+        configured = True
+        xremap.configure(old, new)
         started = True
         require(loaded("xremap"), "KWin no cargó el script de xremap.")
+        require(loaded(xremap.PASTE_SCRIPT), "KWin no cargó el pegado en terminales.")
+        keys.set_klipper(active["klipper"], restore=False)
+        keys.check_clipboard(installed=True)
         save_json(ACTIVE, active)
+        return True
     except (Exception, KeyboardInterrupt):
-        if started:
+        if started and not old:
             xremap.disable(new)
-        for path in created:
-            path.unlink(missing_ok=True)
-        subprocess.run(["systemctl", "--user", "daemon-reload"])
-        unload_xremap()
+        for path, saved in before.items():
+            if saved:
+                write(path, *saved)
+            else:
+                path.unlink(missing_ok=True)
+        if configured:
+            if old:
+                subprocess.run(["systemctl", "--user", "stop", xremap.BRIDGE])
+            subprocess.run(["systemctl", "--user", "daemon-reload"])
+            unload_xremap()
+            keys.remove_terminal()
+            keys.set_klipper(active["klipper"], restore=True)
+            if old:
+                xremap.enable_system(old, legacy=True)
+                subprocess.run(["systemctl", "--user", "restart", xremap.BRIDGE], check=True)
         raise
 
 
@@ -659,11 +687,16 @@ def install(args):
         apps = previous.get("artcraft_apps", True) if previous.get("artcraft_launcher") else True
     apps = args.artcraft_launcher and apps
     old_remap = previous.get("xremap")
-    remap = xremap.select(args.xremap, old_remap, keys)
+    enabled = previous.get("xremap_enabled", True) if args.xremap is None else args.xremap
+    remap = xremap.select(enabled, old_remap, keys)
+    owner = keys.klipper_owner() if remap else None
+    klipper = (owner or previous.get("klipper")) if remap else None
     if remap:
         validate_files(xremap.user_files(remap), previous)
         if not old_remap:
             require(not loaded("xremap"), "Ya existe un script de xremap en KWin. Se conserva intacto.")
+        if not old_remap or xremap.legacy(previous):
+            require(not loaded(xremap.PASTE_SCRIPT), "Ya existe un script de pegado en KWin. Se conserva intacto.")
     need_remap = remap and not Path(remap).exists()
     wallpaper = args.wallpaper or previous.get("wallpaper", "bloom")
     require(not args.bloom_dir or wallpaper == "bloom", "Usa --bloom-dir con --wallpaper bloom.")
@@ -672,13 +705,15 @@ def install(args):
     download_bloom = (wallpaper == "bloom" and not args.bloom_dir
                       and (not previous.get("bloom") or args.wallpaper == "bloom"))
     options = {"profile": args.profile, "native": args.native, "wallpaper": wallpaper, "xremap": remap,
+               "xremap_enabled": enabled, "klipper": klipper,
                "artcraft_launcher": args.artcraft_launcher, "artcraft_search": args.artcraft_launcher,
                "artcraft_apps": apps, "natural_scroll": True, "file_preview": True, "office_preview": True,
                "compact_tray": previous.get("compact_tray", True),
                "battery": previous.get("battery") or battery.initial_mode(shell),
                "bloom": wallpaper == "bloom" or previous.get("bloom", False),
                **splash_settings(previous)}
-    missing = [pkg for pkg in ("nautilus", "gvfs-smb", "sushi") if
+    packages = ("nautilus", "gvfs-smb", "sushi") + (xremap.PACKAGES if remap else ())
+    missing = [pkg for pkg in packages if
                subprocess.run(["pacman", "-Qq", pkg], capture_output=True).returncode != 0]
     if remap and not shutil.which("setfacl"):
         missing.append("acl")
@@ -742,7 +777,7 @@ def install(args):
     # Older compact installations inherited Plasma's "Keep Open" preference,
     # even when there are no new plasmoid files to deploy.
     migrate_pin = previous.get("compact_tray") and previous.get("stock_tray_pin") is None
-    if unchanged and not migrate_pin:
+    if unchanged and not migrate_pin and not owner:
         if groups:
             snapshot = capture([], touchpad_groups=groups)
             previous = dict(previous, latest=snapshot)
@@ -753,44 +788,52 @@ def install(args):
         return
     # Update individual features without reapplying the panel or favorites.
     updates = {}
-    if (not args.reapply and previous.get("complete") and changes.keys() <= xremap.FILES and not groups
-            and all(previous.get(k) == v for k, v in options.items()
-                    if k not in ("revision", "artcraft_search", "artcraft_apps", "compact_tray",
-                                 "file_preview", "office_preview", "xremap"))):
+    partial = (not args.reapply and previous.get("complete") and changes.keys() <= xremap.FILES and not groups
+               and all(previous.get(k) == v for k, v in options.items()
+                       if k not in ("revision", "artcraft_search", "artcraft_apps", "compact_tray",
+                                    "file_preview", "office_preview", "xremap", "xremap_enabled", "klipper")))
+    if partial:
         updates.update(changes)
         for name, raw in data.items():
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
                 updates[name] = raw
-        if ((updates or migrate_pin) and all(tray.owns(n) for n in updates)
+        if (not owner and (updates or migrate_pin) and all(tray.owns(n) for n in updates)
                 and previous.get("artcraft_search") == options["artcraft_search"]):
-            apply_tray(dict(previous, file_preview=True, office_preview=True, artcraft_apps=apps),
+            apply_tray(dict(previous, file_preview=True, office_preview=True, artcraft_apps=apps,
+                            xremap_enabled=enabled),
                        options["compact_tray"], data)
             return
         # A change to installer defaults also changes the revision. If the installed
         # files and desktop still verify, keep the user's layout and restore point.
-        if (not updates and data.keys() <= set(previous["managed"])
+        if (not updates and not owner and data.keys() <= set(previous["managed"])
                 and all(previous.get(k) == options[k] for k in ("compact_tray", "artcraft_search", "xremap"))):
             active = dict(previous, **options)
             verify(active)
             save_json(ACTIVE, active)
             print("Perfil verificado. Se conserva la configuración del escritorio.")
             return
-    if (updates and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {OFFICE_PREVIEW} | xremap.FILES
+    if (partial and (updates or owner)
+            and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {OFFICE_PREVIEW} | xremap.FILES
             and previous.get("compact_tray") == options["compact_tray"]):
-        snapshot = capture(updates.keys() | ({battery.LAYOUT} if migrate_pin else set()))
+        changed = updates.keys() | ({battery.LAYOUT} if migrate_pin else set())
+        if owner or old_remap != remap or xremap.legacy(previous):
+            changed.update(xremap.SHORTCUT_FILES)
+        if xremap.legacy(previous) and remap:
+            changed.update(xremap.FILES)
+        snapshot = capture(changed)
         active = dict(previous, **options, latest=snapshot, complete=False,
                       managed=sorted((set(previous["managed"]) | updates.keys()) - changes.keys()))
         active.pop("word_preview", None)
-        stage_install(previous, active)
+        started = stage_install(previous, active, keys)
         for name, raw in updates.items():
-            if name in xremap.FILES and not old_remap:
+            if name in xremap.FILES and started:
                 continue  # already started by stage_install
             if raw is None:
                 safe_path(name).unlink(missing_ok=True)
             else:
                 write(safe_path(name), raw, 0o644)
-        if old_remap and updates.keys() & xremap.FILES:
+        if not started and updates.keys() & xremap.FILES:
             xremap.configure(old_remap, remap)
         if migrate_pin:
             switch_tray(previous, active, updating=False)
@@ -813,7 +856,7 @@ def install(args):
     if args.artcraft_launcher:
         active["added_artcraft_pin"] = previous.get("added_artcraft_pin", False) or not any(
             item.removeprefix("applications:") == artcraft.APP for item in favorites())
-    stage_install(previous, active)
+    started = stage_install(previous, active, keys)
     for name, raw in changes.items():
         path = safe_path(name)
         if raw is None:
@@ -837,7 +880,7 @@ def install(args):
     appearance(mode)
     print("Configurando KWin y atajos…", flush=True)
     configure_kwin(keys)
-    if old_remap:
+    if old_remap and not started:
         xremap.configure(old_remap, remap)
     touchpad.configure(input_file, groups)
     print("Configurando favoritos y panel…", flush=True)
@@ -858,7 +901,8 @@ def main():
     add.add_argument("--profile", choices=("base", "surface-go3", "huawei-d14"), default="base")
     add.add_argument("--native", action="store_true", help="Usar Inicio de KDE (Kickoff)")
     add.add_argument("--xremap", action=argparse.BooleanOptionalAction,
-                     help="Win+C/V según la aplicación (opcional, servicio de teclado con sudo). Conserva la elección.")
+                     help="Win+C/V y capturas en terminales (predeterminado, servicio de teclado con sudo). "
+                          "Usa --no-xremap para desactivar y recuperar Win+V de KDE. Conserva la elección.")
     add.add_argument("--shelly", action=argparse.BooleanOptionalAction,
                      help="Integrar Shelly como tienda (por defecto, si está instalado o en pacman)")
     add.add_argument("--artcraft-launcher", action=argparse.BooleanOptionalAction, default=True,

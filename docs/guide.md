@@ -22,7 +22,7 @@ The global theme coordinates colors, icons, Aurorae window decorations, the pane
 |---|---|
 | `Win`, then type | Search in Start. Try “File Explorer”, “Settings”, “Snipping Tool”, “Notepad”, or “Task Manager”. |
 | `Win`, then type `wor`, `exc`, or `powerp` | Find WordCraft, GridCraft, or DeckCraft. If the app is missing, you’ll see an option to install it through ArtCraft Launcher. |
-| `Win+C` · `Win+V` | Copy · paste with [xremap](#copy-and-paste-with-xremap) enabled. |
+| `Win+C` · `Win+V` | Copy · paste with [xremap](#copy-and-paste-with-xremap), enabled by default. |
 | `Win+E` · `Win+1` · `Win+2` | Open Nautilus · activate Files · activate the default browser. |
 | `Win+3` | Open Store (Shelly) if it’s integrated and you’ve kept Plasma’s number shortcuts. |
 | `Win+I` · `Win+R` · `Win+S` | Open System Settings · run a command in KRunner · search with KRunner. |
@@ -40,31 +40,40 @@ KDE calls the `Win` key `Meta`. It’s also known as `Super`. To pin or unpin an
 
 ### Copy and paste with xremap
 
-All three profiles let you enable `Win+C` and `Win+V` on a physical keyboard. These shortcuts are off by default. Use your profile and the same installation options as before:
+All three profiles enable `Win+C` and `Win+V` by default on physical keyboards. The first upgrade from an older release also enables them: those releases stored the same state for skipping xremap and explicitly disabling it. To keep KDE’s shortcuts, add `--no-xremap` to both commands. This release remembers your choice. Use `--xremap` to turn the shortcuts back on.
 
 ```sh
-./install.sh --profile base --xremap --dry-run
-./install.sh --profile base --xremap --install-deps
+./install.sh --profile base --dry-run
+./install.sh --profile base --install-deps
 ./verify.sh
 ```
+
+**Paste a screenshot.** Press `Win+Shift+S`, select a region, and return to Konsole. Press and release `Win+V`. The image stays on the clipboard.
+
+- **Local shell** (Bash, Zsh, Fish, Dash, Ksh, Nushell, or `sh`): the terminal receives the path to a private copy without pressing Enter. Supported formats are PNG, JPEG, WebP, and GIF up to 64 MiB. Files in `$XDG_RUNTIME_DIR/plasma-w11-paste/` have mode `0600` and disappear when the service stops. Copy them elsewhere before logging out if you need to keep them.
+- **Codex, Claude Code, and OpenCode:** the client receives `Ctrl+V` to attach the image directly. The client must support this shortcut on Linux. You decide when to send the message.
+- **Text and files:** these take priority and use the terminal’s normal paste shortcut, `Ctrl+Shift+V`.
+
+Konsole reports the foreground process of the active tab. Other terminals need a single identifiable foreground process group. Image paste is skipped for unknown programs, ambiguous sessions, focus changes, SSH, and tmux. Embedded terminals follow their editor’s shortcuts.
 
 **You can still press `Ctrl+C` to interrupt a process.** When you press `Win+C`, xremap avoids sending `Ctrl+C` even if it doesn’t recognize the app. The [rules](../desktop/xremap/clipboard.toml) use the active window’s class as reported by KWin (`resourceClass`). Only these two exact key combinations are remapped:
 
 | Active window | `Win+C` sends | `Win+V` sends |
 |---|---|---|
-| Konsole, Yakuake, Ghostty, and recognized VTE terminals such as GNOME Terminal, GNOME Console, Ptyxis, and Tilix | `Ctrl+Insert` | `Ctrl+Shift+V` |
-| kitty, Alacritty, WezTerm, and foot | `Ctrl+Shift+C` | `Ctrl+Shift+V` |
+| Konsole, Yakuake, Ghostty, and recognized VTE terminals such as GNOME Terminal, GNOME Console, Ptyxis, and Tilix | `Ctrl+Insert` | Paste based on clipboard contents and foreground program |
+| kitty, Alacritty, WezTerm, and foot | `Ctrl+Shift+C` | Paste based on clipboard contents and foreground program |
 | Nautilus, editors, browsers, and other windows with a class | `Ctrl+Insert` | `Ctrl+V` |
 | No window class or no connection to the Plasma bridge | `Win+C` | `Win+V` |
 
 `Ctrl+Insert` is an alternate copy shortcut in KDE and Nautilus. Some apps only support `Ctrl+C`. KWin identifies the whole window, so a terminal embedded in an editor or browser receives that window’s shortcuts. If you’ve customized your terminal shortcuts, check that `Ctrl+Shift+C` is bound to Copy before using it with important processes.
 
-With xremap enabled, open clipboard history from **System Tray → Clipboard**. Klipper keeps its KDE shortcut, but xremap translates `Win+V` before it reaches Plasma. To restore keyboard access to the history, run `./install.sh --profile base --no-xremap` with your profile and options. Updating without either flag preserves your choice. Changing only xremap keeps the panel and favorites intact.
+With xremap enabled, the installer removes only `Win+V` from Klipper’s clipboard history shortcuts. Open the history from **System Tray → Clipboard**. To disable the integration, run `./install.sh --profile base --no-xremap` with your profile and options. Klipper gets `Win+V` back if it previously owned it and the shortcut is still free. Changing only xremap keeps the panel and favorites intact.
 
 **Installation and permissions.** You need systemd, `acl`, and an xremap build with the KDE and Socket modules. The installer checks `/usr/bin/xremap` if present. Otherwise, `--install-deps` downloads [xremap full 0.15.21](https://github.com/xremap/xremap/releases/tag/v0.15.21) for `x86_64` or `aarch64`, verifies the ZIP size and the SHA-256 checksums of both the ZIP and the executable, and installs the binary in `/usr/local/lib/plasma-w11-xremap-0.15.21`. Your personal xremap configuration stays intact. The installer stops if another instance is running or a shortcut conflicts.
 
 - Installing or removing `plasma-w11-xremap.service` requires `sudo`. The service reads physical keyboards and sends events through `/dev/uinput`. It starts with the selected account’s systemd user manager, even when you log in at a text console. It supports one account per machine. The service’s temporary account gets access to the `input` group and temporary permission to use `/dev/uinput`. Your account’s group memberships stay the same.
 - `plasma-w11-xremap-bridge.service` starts under your account in Plasma Wayland and reports the active window through a restricted local socket. Both processes disable window logging and command execution from rules. The service uses `/etc/plasma-w11-xremap.toml`.
+- `plasma-w11-terminal-paste.service` uses `python-pywayland`, `plasma-wayland-protocols`, `pkgconf`, and `wl-clipboard`. The profile reserves `Ctrl+Alt+Shift+Insert` to signal a terminal paste to KWin. This user service checks the clipboard on paste and confirms focus before sending keys. The keyboard service never receives clipboard contents.
 
 **Test with a physical keyboard in Plasma.** Copy and paste a short piece of text in KWrite. In Konsole, run `sleep 60`, select some visible text, and press `Win+C`. Repeat without a selection. The process should keep running both times. Press the physical `Ctrl+C` keys to stop it. Check that `Win+V` pastes the text, releasing `Win` after copying or pasting leaves Start closed, and pressing `Win` alone still opens Start. Repeat after logging back in. To troubleshoot, check `systemctl status plasma-w11-xremap.service` and `systemctl --user status plasma-w11-xremap-bridge.service`.
 
@@ -205,7 +214,7 @@ cd ~/Projects/plasma-windows11
 ./verify.sh
 ```
 
-`--dry-run` checks the session, panel, and shortcuts without writing the profile or downloading files. If packages are missing, it lists them and stops. `--install-deps` requests `sudo` for missing packages: `nautilus`, `gvfs-smb`, `sushi`, the [ArtCraft suite](#artcraft-and-office-apps), `bubblewrap` and `util-linux` for office previews, and `shelly` where applicable. It uses `pacman -S --needed` for configured repositories. `--xremap` adds the [keyboard dependencies](#copy-and-paste-with-xremap). The installer never builds AUR packages. If Shelly is absent from both the system and those repositories, automatic detection keeps Discover in Start when available. Run the scripts without `sudo`.
+`--dry-run` checks the session, panel, and shortcuts without writing the profile or downloading files. If packages are missing, it lists them and stops. `--install-deps` requests `sudo` for missing packages: `nautilus`, `gvfs-smb`, `sushi`, the [ArtCraft suite](#artcraft-and-office-apps), `bubblewrap` and `util-linux` for office previews, and `shelly` where applicable. It uses `pacman -S --needed` for configured repositories. The [keyboard dependencies](#copy-and-paste-with-xremap) are included by default; `--no-xremap` skips them. The installer never builds AUR packages. If Shelly is absent from both the system and those repositories, automatic detection keeps Discover in Start when available. Run the scripts without `sudo`.
 
 **Wallpapers.** Bloom is the default on a new installation. The installer downloads Microsoft’s light and dark variants (3840 × 2400, about 3 MB total) from [this revision](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern) for local use. It verifies both SHA-256 checksums before changing your desktop and reuses verified copies on subsequent runs. It generates previews locally from the wallpaper and icons without capturing your desktop.
 
@@ -262,7 +271,7 @@ node tests/energy.js
 
 The Python tests use temporary files and a temporary database. They cover light and dark mode detection, selection contrast, Bloom integrity, previews, switching indicators, and restoring previous versions. The Node tests check Start menu sizing and centering and test power calculations with simulated data. `./verify.sh` checks both themes, the active variant, adaptive wallpaper, session, panel, battery where applicable, Nautilus, installed files, KWin, and shortcuts. It runs without downloading files. Physical keyboard, touch, and rotation tests are separate.
 
-The xremap tests cover per-app rules, global shortcut conflicts, download integrity, startup errors, and restoration with simulated services. When xremap is enabled, `./verify.sh` also checks the executable, rules, units, socket, and whether the KWin script is loaded. Physical testing of these shortcuts in Plasma is pending.
+The xremap tests cover per-app rules, Klipper, temporary files, paste behavior by program, downloads, upgrades, and restoration with simulated services. `./verify.sh` also checks the executable, rules, units, socket, KWin scripts, and that KDE has released `Win+V`. In Konsole on a virtual Plasma 6.8.4 Wayland desktop, a Spectacle screenshot pasted as a path in Bash and appeared as an unsent attachment in OpenCode 2.6.7. Codex and Claude Code were simulated. Physical keyboard testing is pending.
 
 With Sushi 51 in a graphical session, `gjs -m tests/office.js` tests the plugin without opening windows. It generates a DOCX, XLSX, and PPTX according to the converters available, checks the pages and the integrity of the originals, and removes the samples. It also accepts paths to test documents as arguments. It checks that the plugin rejects remote locations and leaves formats without a converter available to other viewers. The plugin uses extension API 1 and Sushi 51’s internal PDF module. Rerun the test after updating Sushi.
 

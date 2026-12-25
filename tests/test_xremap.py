@@ -33,9 +33,9 @@ class KeymapTests(unittest.TestCase):
         self.assertIsNone(mapping(""))
         for name in ("org.kde.konsole", "konsole", "Yakuake", "org.kde.yakuake", "com.mitchellh.ghostty", "Ghostty",
                      "org.gnome.Console", "org.gnome.Ptyxis", "gnome-terminal-server", "xfce4-terminal", "tilix"):
-            self.assertEqual(mapping(name), ("Ctrl-Insert", "Ctrl-Shift-v"))
+            self.assertEqual(mapping(name), ("Ctrl-Insert", "Ctrl-Alt-Shift-Insert"))
         for name in ("kitty", "Alacritty", "org.wezfurlong.wezterm", "foot"):
-            self.assertEqual(mapping(name), ("Ctrl-Shift-c", "Ctrl-Shift-v"))
+            self.assertEqual(mapping(name), ("Ctrl-Shift-c", "Ctrl-Alt-Shift-Insert"))
         for name in ("org.gnome.Nautilus", "firefox", "org.mozilla.firefox", "org.kde.kwrite",
                      "chromium", "google-chrome", "ai.storyteller.wordcraft",
                      "my-terminal", "fake-firefox", "konsole.Custom", "Code", "org.kde.kate"):
@@ -51,6 +51,8 @@ class KeymapTests(unittest.TestCase):
             self.assertNotIn("@UID@", text)
             self.assertNotIn("@BINARY@", text)
         self.assertIn("--bridge --desktop=kde", bridge)
+        self.assertIn("Requires=" + xremap.PASTE, bridge)
+        self.assertEqual(set(xremap.user_files(exe)), xremap.FILES)
         self.assertNotIn("Groups=input", bridge)
         self.assertIn("DynamicUser=yes", service)
         self.assertIn("RuntimeDirectoryPreserve=no", service)
@@ -111,7 +113,7 @@ class IntegrationTests(unittest.TestCase):
 
     def test_preflight_and_variant_check(self):
         keys = Mock()
-        self.assertIsNone(xremap.select(None, None, keys))
+        self.assertIsNone(xremap.select(False, None, keys))
         self.run.assert_not_called()
         self.show.assert_not_called()
         with patch.object(xremap, "active", side_effect=lambda name, **kw: name == xremap.TARGET), \
@@ -119,6 +121,7 @@ class IntegrationTests(unittest.TestCase):
                 patch.object(xremap, "check_path"), \
                 patch.object(xremap.platform, "machine", return_value="x86_64"):
             self.assertEqual(xremap.select(True, None, keys), str(xremap.STANDALONE))
+            self.assertEqual(xremap.select(None, None, keys), str(xremap.STANDALONE))
             self.network.assert_not_called()
             self.run.return_value.returncode = 0
             with self.assertRaisesRegex(RuntimeError, "otra instancia"):
@@ -142,6 +145,28 @@ class IntegrationTests(unittest.TestCase):
         with patch.object(xremap.pwd, "getpwnam", return_value=Mock()):
             with self.assertRaisesRegex(RuntimeError, "cuenta pw11-xremap"):
                 xremap.check_available()
+
+    def test_only_the_exact_old_rules_can_be_migrated_and_rolled_back(self):
+        def run(cmd, **kwargs):
+            if cmd[:2] == ["sudo", "install"]:
+                Path(cmd[-1]).write_bytes(Path(cmd[-2]).read_bytes())
+            return subprocess.CompletedProcess(cmd, 0)
+
+        self.run.side_effect = run
+        old = xremap.system_files(self.exe, legacy=True)
+        for path, raw in old.items():
+            path.write_bytes(raw)
+        with patch.object(xremap, "check_path"), patch.object(xremap, "validate"):
+            xremap.enable_system(self.exe)
+            self.assertEqual(xremap.SYSTEM_RULES.read_bytes(), xremap.RULES.read_bytes())
+            self.run.assert_any_call(["sudo", "systemctl", "restart", xremap.SERVICE], check=True)
+            xremap.enable_system(self.exe, legacy=True)
+            self.assertEqual(xremap.SYSTEM_RULES.read_bytes(), old[xremap.SYSTEM_RULES])
+            self.run.reset_mock()
+            xremap.SYSTEM_RULES.write_bytes(old[xremap.SYSTEM_RULES] + b"# local\n")
+            with self.assertRaisesRegex(RuntimeError, "cambios locales"):
+                xremap.enable_system(self.exe)
+            self.run.assert_not_called()
 
     def test_bridge_needs_a_private_socket_accessible_to_the_service(self):
         xremap.SOCKET.parent.mkdir()

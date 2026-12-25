@@ -9,7 +9,7 @@ application.only = [
   '/(?i)^(xfce4-terminal|tilix|com\.gexperts\.tilix|dev\.blackbox\.BlackBox)$/',
   '/(?i)^(gnome-terminal(-server)?|org\.gnome\.(terminal|console|ptyxis)|kgx|ptyxis)$/',
 ]
-remap = { Super-c = "Ctrl-Insert", Super-v = "Ctrl-Shift-v" }
+remap = { Super-c = "Ctrl-Insert", Super-v = "Ctrl-Alt-Shift-Insert" }
 
 [[keymap]]
 name = "Terminals with a dedicated Ctrl+Shift+C binding"
@@ -18,7 +18,7 @@ application.only = [
   '/(?i)^(kitty|alacritty|org\.alacritty\.alacritty)$/',
   '/(?i)^(wezterm(gui)?|org\.wezfurlong\.wezterm|foot(client)?)$/',
 ]
-remap = { Super-c = "Ctrl-Shift-c", Super-v = "Ctrl-Shift-v" }
+remap = { Super-c = "Ctrl-Shift-c", Super-v = "Ctrl-Alt-Shift-Insert" }
 
 # First match wins. If there is no class or bridge, leave the keys alone.
 [[keymap]]

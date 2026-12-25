@@ -22,7 +22,7 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 |---|---|
 | `Win` y escribir | Inicio. Busca «explorador», «configuracion», «recortes», «bloc de notas» o «administrador de tareas». |
 | `Win` y escribir `wor`, `exc` o `powerp` | Buscar WordCraft, GridCraft o DeckCraft. Si falta la aplicación, aparece la opción de instalarla desde ArtCraft Launcher. |
-| `Win+C` · `Win+V` | Copiar · pegar con [xremap](#copiar-y-pegar-con-xremap) activado. |
+| `Win+C` · `Win+V` | Copiar · pegar con [xremap](#copiar-y-pegar-con-xremap), activado por defecto. |
 | `Win+E` · `Win+1` · `Win+2` | Abrir Nautilus · activar Archivos · activar el navegador predeterminado. |
 | `Win+3` | Abrir la Tienda (Shelly) cuando está integrada y se conservan los atajos numéricos de Plasma. |
 | `Win+I` · `Win+R` · `Win+S` | Preferencias del sistema · ejecutar con KRunner · buscar con KRunner. |
@@ -40,31 +40,40 @@ El tema global coordina colores, iconos, decoración Aurorae, panel, Inicio y ap
 
 ### Copiar y pegar con xremap
 
-En los tres perfiles puedes activar `Win+C` y `Win+V` para el teclado físico. De forma predeterminada están desactivados. Usa tu perfil y las mismas opciones de instalación que antes:
+Los tres perfiles activan `Win+C` y `Win+V` por defecto en el teclado físico. La primera actualización desde una versión anterior también los activa: esas versiones guardaban el mismo estado al omitir xremap y al desactivarlo. Para conservar los atajos de KDE, añade `--no-xremap` a los dos comandos. A partir de esta versión se recuerda la elección. Usa `--xremap` para volver a activarlos.
 
 ```sh
-./install.sh --profile base --xremap --dry-run
-./install.sh --profile base --xremap --install-deps
+./install.sh --profile base --dry-run
+./install.sh --profile base --install-deps
 ./verify.sh
 ```
+
+**Pegar una captura.** Pulsa `Win+Mayús+S`, selecciona una región y vuelve a Konsole. Pulsa y suelta `Win+V`. La imagen sigue en el portapapeles.
+
+- **Shell local** (Bash, Zsh, Fish, Dash, Ksh, Nushell o `sh`): se inserta la ruta de una copia privada, sin pulsar Intro. Se admiten PNG, JPEG, WebP y GIF de hasta 64 MiB. Los archivos de `$XDG_RUNTIME_DIR/plasma-w11-paste/` tienen permisos `0600` y desaparecen al parar el servicio. Si necesitas conservarlos, cópialos antes de cerrar sesión.
+- **Codex, Claude Code y OpenCode:** el programa recibe `Ctrl+V` para adjuntar directamente la imagen. El cliente debe admitir ese atajo en Linux. El perfil no envía el mensaje.
+- **Texto y archivos:** tienen prioridad y usan el pegado habitual de la terminal, `Ctrl+Mayús+V`.
+
+En Konsole se consulta el proceso de la pestaña activa. En otras terminales se necesita un único grupo de procesos en primer plano. Si el programa es desconocido, hay ambigüedad, cambia el foco o estás dentro de SSH o tmux, se omite el pegado de la imagen. Los terminales integrados en editores usan los atajos del editor.
 
 **`Ctrl+C` sigue disponible para interrumpir un proceso.** Al pulsar `Win+C`, xremap evita enviar `Ctrl+C` incluso si la aplicación es desconocida. Las [reglas](../desktop/xremap/clipboard.toml) usan la clase de la ventana activa de KWin (`resourceClass`). Solo se traducen estas dos combinaciones exactas:
 
 | Ventana activa | `Win+C` envía | `Win+V` envía |
 |---|---|---|
-| Konsole, Yakuake, Ghostty y terminales VTE reconocidas como GNOME Terminal, Consola, Ptyxis y Tilix | `Ctrl+Insert` | `Ctrl+Mayús+V` |
-| kitty, Alacritty, WezTerm y foot | `Ctrl+Mayús+C` | `Ctrl+Mayús+V` |
+| Konsole, Yakuake, Ghostty y terminales VTE reconocidas como GNOME Terminal, Consola, Ptyxis y Tilix | `Ctrl+Insert` | Pegado según el contenido y el programa |
+| kitty, Alacritty, WezTerm y foot | `Ctrl+Mayús+C` | Pegado según el contenido y el programa |
 | Nautilus, editores, navegadores y otras ventanas con clase | `Ctrl+Insert` | `Ctrl+V` |
 | Sin clase o sin conexión con el puente de Plasma | `Win+C` | `Win+V` |
 
 `Ctrl+Insert` es el atajo alternativo de copia en KDE y Nautilus. Algunas aplicaciones solo admiten `Ctrl+C`. KWin identifica la ventana completa: un terminal integrado en un editor o navegador recibe los atajos de esa ventana. Si has personalizado los atajos de tu terminal, comprueba en particular que `Ctrl+Mayús+C` esté asignado a copiar antes de usarlo con procesos importantes.
 
-Con xremap, abre el historial en **Bandeja → Portapapeles**. Klipper conserva su asignación en KDE: xremap traduce `Win+V` antes de que llegue a Plasma. Para recuperar el acceso por teclado, ejecuta `./install.sh --profile base --no-xremap` con tu perfil y opciones. Al actualizar sin ninguna de las dos opciones se mantiene tu elección. Si solo cambia xremap, se conservan el panel y los favoritos.
+Con xremap, el instalador quita únicamente `Win+V` del historial de Klipper. Puedes abrirlo en **Bandeja → Portapapeles**. Para desactivar la integración, ejecuta `./install.sh --profile base --no-xremap` con tu perfil y opciones. Se devuelve `Win+V` a Klipper si lo tenía y sigue libre. Si solo cambia xremap, se conservan el panel y los favoritos.
 
 **Instalación y permisos.** Se necesita systemd, `acl` y xremap con los módulos KDE y Socket. Se comprueba `/usr/bin/xremap` si existe. Si falta, `--install-deps` descarga [xremap full 0.15.21](https://github.com/xremap/xremap/releases/tag/v0.15.21) para `x86_64` o `aarch64`, verifica el tamaño del ZIP y las sumas SHA-256 del ZIP y del ejecutable, y lo instala en `/usr/local/lib/plasma-w11-xremap-0.15.21`. No se modifica la configuración personal de xremap. Si ya está en ejecución otra instancia o hay un conflicto de atajos, el instalador se detiene.
 
 - `plasma-w11-xremap.service` requiere `sudo` para instalarse y retirarse. Lee los teclados físicos y emite eventos a través de `/dev/uinput`. Arranca con el gestor de usuario de la cuenta elegida, incluso si entras por consola. Solo admite una cuenta por equipo. La cuenta temporal del servicio recibe acceso al grupo `input` y un permiso temporal sobre `/dev/uinput`. Tu cuenta conserva sus grupos.
 - `plasma-w11-xremap-bridge.service` se inicia en Plasma Wayland con tu usuario y comunica la ventana activa por un socket local restringido. Ambos procesos desactivan el registro de ventanas y la ejecución de comandos desde las reglas. El servicio usa `/etc/plasma-w11-xremap.toml`.
+- `plasma-w11-terminal-paste.service` usa `python-pywayland`, `plasma-wayland-protocols`, `pkgconf` y `wl-clipboard`. El perfil reserva `Ctrl+Alt+Mayús+Insert` para comunicar el pegado de la terminal a KWin. El servicio del usuario consulta el portapapeles al pegar y comprueba el foco antes de enviar las teclas. El servicio de teclado no recibe el contenido del portapapeles.
 
 **Prueba con teclado físico en Plasma.** Copia y pega un texto corto en KWrite. En Konsole ejecuta `sleep 60`, selecciona parte del texto visible y pulsa `Win+C`. Repite sin selección: el proceso debe seguir activo en ambos casos. Usa el `Ctrl+C` físico para detenerlo. Comprueba que `Win+V` pega el texto, que al soltar `Win` después de copiar o pegar no se abre Inicio y que `Win` por sí sola sigue abriéndolo. Repite tras volver a iniciar sesión. Para diagnosticar un fallo, consulta `systemctl status plasma-w11-xremap.service` y `systemctl --user status plasma-w11-xremap-bridge.service`.
 
@@ -205,7 +214,7 @@ cd ~/Projects/plasma-windows11
 ./verify.sh
 ```
 
-`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, `sushi`, la [suite ArtCraft](#artcraft-y-aplicaciones-de-oficina), `bubblewrap` y `util-linux` para sus vistas previas y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados. Con `--xremap` se añaden las [dependencias del teclado](#copiar-y-pegar-con-xremap). El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
+`--dry-run` comprueba la sesión, el panel y los atajos sin escribir el perfil ni descargar archivos. Si faltan paquetes, termina tras indicarlos. `--install-deps` solicita `sudo` para los paquetes pendientes: `nautilus`, `gvfs-smb`, `sushi`, la [suite ArtCraft](#artcraft-y-aplicaciones-de-oficina), `bubblewrap` y `util-linux` para sus vistas previas y, cuando corresponda, `shelly`. Usa `pacman -S --needed` para los repositorios configurados. Las [dependencias del teclado](#copiar-y-pegar-con-xremap) se incluyen por defecto; `--no-xremap` las omite. El instalador no compila paquetes de AUR. Si Shelly no está instalado ni aparece en esos repositorios, en modo automático se conserva Discover en Inicio si está disponible. Ejecuta los scripts sin `sudo`.
 
 **Fondos.** Bloom es el fondo predeterminado de una instalación nueva. El instalador descarga las variantes clara y oscura de Microsoft (3840 × 2400, unos 3 MB en total) desde [esta revisión](https://github.com/YohakuSama/Windows-11-KDE-Theme/tree/7346ccb71523d27f2166623589d8a82e250d5c6b/native-assets/core/wallpapers/Windows-modern) para uso local. Comprueba ambas por SHA-256 antes de modificar el escritorio y reutiliza las copias verificadas en las instalaciones siguientes. Las vistas previas se generan localmente a partir del fondo y los iconos, sin capturar el escritorio.
 
@@ -262,7 +271,7 @@ node tests/energy.js
 
 Las pruebas de Python usan archivos y una base de datos temporales. Incluyen clasificación clara/oscura, contraste de selección, integridad de Bloom, vistas previas, cambio de indicador y restauración de versiones anteriores. Las pruebas de Node evalúan el tamaño y el centrado de Inicio y los cálculos de energía con datos simulados. `./verify.sh` comprueba los dos temas, la variante activa, el fondo adaptable, la sesión, el panel, la batería cuando corresponda, Nautilus, los archivos instalados, KWin y los atajos. Funciona sin descargar archivos. La prueba física con teclado, dedos y rotación se realiza aparte.
 
-Las pruebas de xremap cubren las reglas por aplicación, los conflictos con atajos globales, la integridad de la descarga, los errores de arranque y la restauración con servicios simulados. Con la función activada, `./verify.sh` comprueba además el ejecutable, las reglas, las unidades, el socket y la carga del script de KWin. La prueba física de estos atajos en Plasma está pendiente.
+Las pruebas de xremap cubren las reglas por aplicación, Klipper, los archivos temporales, el pegado según el programa, la descarga, la actualización y la restauración con servicios simulados. `./verify.sh` comprueba también el ejecutable, las reglas, las unidades, el socket, los scripts de KWin y que KDE haya liberado `Win+V`. En Plasma 6.8.4 Wayland virtual con Konsole se pegó la ruta de una captura de Spectacle en Bash y se adjuntó la imagen en OpenCode 2.6.7 sin enviarla. Para Codex y Claude Code se usaron clientes simulados. Falta la prueba con teclado físico.
 
 Con Sushi 51 en la sesión gráfica, `gjs -m tests/office.js` prueba el complemento sin abrir ventanas. Genera un DOCX, un XLSX y un PPTX según los conversores disponibles, comprueba las páginas y la integridad de los originales, y elimina las muestras. También admite rutas a documentos de prueba como argumentos. Comprueba el rechazo de ubicaciones remotas y que los formatos sin conversor queden libres. El complemento usa la API de extensiones 1 y el módulo PDF interno de Sushi 51: repite la prueba al actualizar Sushi.
 

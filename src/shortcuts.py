@@ -12,6 +12,10 @@ CLOSE = ("kwin", "Plasma W11: Close or power")
 ZOOM = ("kwin", "Windows Modern: Maximize or Snap Up")
 RESTORE = ("kwin", "Windows Modern: Restore, Minimize or Snap Down")
 LAYOUTS = ("kwin", "Windows Modern: Show Snap Layouts")
+TERMINAL = ("kwin", "Plasma W11: Terminal paste")
+PASTE = CTRL | SHIFT | ALT | INSERT
+WIN_V = META | ord("V")
+KLIPPER = {(app, "show-on-mouse-pos") for app in ("plasmashell", "klipper", "org.kde.klipper")}
 
 # (sequence, previous owner if any, new owner). Refuse unrelated user bindings.
 MOVES = [
@@ -55,6 +59,7 @@ class Shortcuts:
 
     def refresh(self):
         components = {a[0] for _, old, new in MOVES for a in (old, new) if a}
+        components.update(app for app, _ in KLIPPER)
         self.actions.clear()
         for comp in self.call("allMainComponents"):
             if comp[0] in components:
@@ -70,18 +75,52 @@ class Shortcuts:
             if unexpected:
                 raise RuntimeError(f"Conflicto: {new} ocuparía un atajo de {unexpected}")
 
-    def check_clipboard(self):
-        # xremap translates these before KGlobalAccel. Leave Klipper's binding
-        # in place for keyboards without the remap and when the bridge is off.
-        klipper = {(app, "show-on-mouse-pos") for app in ("plasmashell", "klipper", "org.kde.klipper")}
-        for label, key in (("Win+C", META | ord("C")), ("Win+V", META | ord("V")),
+    def check_clipboard(self, *, installed=False):
+        for label, key in (("Win+C", META | ord("C")), ("Win+V", WIN_V),
+                           ("Ctrl+Alt+Mayús+Insert", PASTE),
                            ("Ctrl+Insert", CTRL | INSERT), ("Ctrl+V", CTRL | ord("V")),
                            ("Ctrl+Mayús+C", CTRL | SHIFT | ord("C")), ("Ctrl+Mayús+V", CTRL | SHIFT | ord("V"))):
             owners = self.owners(key)
-            if label == "Win+V":
-                owners -= klipper
+            if key == WIN_V and not installed:
+                owners -= KLIPPER
+            if key == PASTE:
+                if installed and not owners:
+                    raise RuntimeError("KWin no registró el pegado en terminales.")
+                owners.discard(TERMINAL)
             if owners:
                 raise RuntimeError(f"Conflicto con xremap: {label} pertenece a {sorted(owners)}")
+
+    def klipper_owner(self):
+        owners = self.owners(WIN_V) & KLIPPER
+        return next(iter(owners))[0] if owners else None
+
+    def set_klipper(self, component, *, restore):
+        if not component:
+            return
+        action = (component, "show-on-mouse-pos")
+        self.refresh()
+        if action not in KLIPPER or action not in self.actions:
+            if restore:
+                print("Aviso: no se encontró la acción anterior de Klipper para recuperar Win+V.")
+                return
+            raise RuntimeError("KDE no registró el atajo del historial del portapapeles.")
+        owners = self.owners(WIN_V)
+        if owners - {action}:
+            if restore:
+                print(f"Aviso: Win+V ya pertenece a {sorted(owners)}. Se conserva intacto.")
+                return
+            raise RuntimeError(f"Win+V pertenece a {sorted(owners)}. Se conserva intacto.")
+        seq = {(WIN_V, 0, 0, 0)}
+        keys = self.keys(action)
+        self.write(action, keys | seq if restore else keys - seq)
+
+    def remove_terminal(self):
+        # Unloading a script only marks its action inactive in KGlobalAccel.
+        self.refresh()
+        if TERMINAL in self.actions:
+            self.call("unregister", "(ss)", *TERMINAL)
+        if TERMINAL in self.owners(PASTE):
+            raise RuntimeError("No se pudo quitar el atajo de pegado en terminales.")
 
     def check_file_keys(self):
         for label, key in FILE_KEYS.items():

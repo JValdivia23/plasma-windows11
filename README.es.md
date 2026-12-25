@@ -62,14 +62,14 @@ Para instalar solo el gestor de ArtCraft, añade `--no-artcraft-apps` a los dos 
 
 El perfil conserva el idioma, el teclado y la escala de pantalla. Activa el desplazamiento natural del panel táctil. Los controladores y el kernel se gestionan por separado.
 
-**Copiar y pegar con `Super` (opcional).** Añade `--xremap` a los dos comandos de instalación para usar `Win+C` y `Win+V` con el teclado físico. El instalador pide `sudo` para el servicio de teclado. La elección se conserva al actualizar. [Terminales compatibles, permisos y desactivación](docs/guia.md#copiar-y-pegar-con-xremap).
+**Copiar y pegar con `Super` viene activado por defecto.** Haz un recorte con `Win+Mayús+S` y pulsa `Win+V` en Konsole. En el shell se pega una ruta temporal privada. En chats compatibles se solicita adjuntar la imagen. El perfil libera `Win+V` de Klipper y pide `sudo` para el servicio de teclado. Para conservar los atajos de KDE, añade `--no-xremap` a ambos comandos. [Terminales, permisos y restauración](docs/guia.md#copiar-y-pegar-con-xremap).
 
 ## Atajos
 
 | Teclas | Acción |
 |---|---|
 | `Win` y escribir | Buscar en Inicio |
-| `Win+C` · `Win+V` con `--xremap` | Copiar · pegar. `Ctrl+C` sigue interrumpiendo procesos en la terminal. |
+| `Win+C` · `Win+V` | Copiar · pegar. `Ctrl+C` sigue interrumpiendo procesos en la terminal. |
 | `Win+E` | Abrir Archivos con Nautilus |
 | `Espacio` en Archivos | Abrir o cerrar la vista previa del archivo seleccionado |
 | `Ctrl+clic` · `Mayús+clic` | Alternar archivos sueltos · seleccionar un intervalo |

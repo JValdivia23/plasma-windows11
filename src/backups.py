@@ -29,7 +29,7 @@ SEARCH_UI = {SEARCH_PAGE, START_UI + "/code/tools.js"}
 OFFICE_PREVIEW = ".local/share/sushi/plugins-1/plasma-w11-wordcraft.js"
 CONFIGS = {
     ".config/" + name for name in (
-        "kdeglobals", "kwinrc", "kglobalshortcutsrc", "plasmarc", "plasmashellrc",
+        "kdeglobals", "kwinrc", "plasmarc", "plasmashellrc",
         "kdedefaults/kdeglobals", "kdedefaults/kwinrc", "kdedefaults/plasmarc",
         "kdedefaults/package", "kdedefaults/ksplashrc", "ksplashrc",
         "plasma-org.kde.plasma.desktop-appletsrc", "mimeapps.list",
@@ -37,7 +37,7 @@ CONFIGS = {
         "gtk-3.0/colors.css", "gtk-4.0/colors.css", "gtk-3.0/window_decorations.css",
         "gtk-4.0/window_decorations.css", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css",
     )
-} | {".local/state/kglobalshortcutsstaterc", ".local/state/plasmashellstaterc"}
+} | xremap.SHORTCUT_FILES | {".local/state/plasmashellstaterc"}
 
 
 def read_json(path):
@@ -148,23 +148,38 @@ def restore_plan(original, snapshot=None):
     raise ValueError("La copia solicitada no pertenece a la instalación activa.")
 
 
+def restore_shortcuts(path, saved):
+    """A keyboard-only update owns two actions, not the rest of KGlobalAccel."""
+    from shortcuts import KLIPPER, TERMINAL
+    if not saved and not path.exists():
+        return
+    for group, key in KLIPPER | {TERMINAL}:
+        args = ["--group", group, "--key", key]
+        value = subprocess.check_output(["kreadconfig6", "--file", str(saved), *args],
+                                        text=True).rstrip("\n") if saved else ""
+        subprocess.run(["kwriteconfig6", "--file", str(path), *args, value or "--delete"], check=True)
+
+
 @contextmanager
-def restore_keyboard(current, target, recovery):
+def restore_keyboard(current, target, recovery, files):
     """Restore the service and the user's bridge together while Plasma is closed."""
-    if current:
-        xremap.remove_system(current)
+    def enable(profile):
+        xremap.enable_system(profile["xremap"], legacy=xremap.legacy(profile))
+
+    if current.get("xremap"):
+        xremap.remove_system(current["xremap"])
     started = False
     try:
-        if target:
-            xremap.enable_system(target)
+        if target.get("xremap"):
+            enable(target)
             started = True
         yield
     except (Exception, KeyboardInterrupt):
         if started:
-            xremap.remove_system(target)
-        if current:
-            xremap.enable_system(current)
-        for name in xremap.FILES:
+            xremap.remove_system(target["xremap"])
+        if current.get("xremap"):
+            enable(current)
+        for name in (xremap.FILES | xremap.SHORTCUT_FILES) & files.keys():
             saved = recovery / "home" / name
             if saved.exists():
                 write(safe_path(name), saved.read_bytes(), saved.stat().st_mode & 0o777)
@@ -177,23 +192,28 @@ def restore(original, dry_run, snapshot=None):
     root, files, manifest = restore_plan(original, snapshot)
     # These updates leave the user's application favorites alone.
     partial = all(n in (battery.LAYOUT, touchpad.FILE, OFFICE_PREVIEW) or battery.owns(n) or tray.owns(n)
-                  or n in SEARCH_UI or n in artcraft.SEARCH_FILES or n in xremap.FILES
+                  or n in SEARCH_UI or n in artcraft.SEARCH_FILES or n in xremap.FILES or n in xremap.SHORTCUT_FILES
                   for n in files)
     count = "1 ruta" if len(files) == 1 else f"{len(files)} rutas"
     print(f"Restauración: {root} · {count}" + ("" if partial else " y favoritos globales"))
-    current = read_json(ACTIVE).get("xremap")
-    target = (manifest["previous"] or {}).get("xremap")
-    if current != target:
-        if not xremap.FILES <= files.keys():
+    current = read_json(ACTIVE)
+    target = manifest["previous"] or {}
+    old, new = current.get("xremap"), target.get("xremap")
+    keyboard = old != new or xremap.legacy(current) != xremap.legacy(target)
+    if keyboard:
+        required = xremap.LEGACY_FILES if xremap.legacy(current) or xremap.legacy(target) else xremap.FILES
+        if old and new:
+            required = xremap.FILES
+        if not required <= files.keys():
             raise RuntimeError("Faltan las unidades de xremap en la copia.")
-        paths = xremap.installed_files(current or target)
-        if not current:
-            if paths or any(safe_path(name).exists() for name in xremap.FILES):
+        paths = xremap.installed_files(old or new)
+        if not old:
+            if paths or any(safe_path(name).exists() for name in required):
                 raise RuntimeError("Ya existe una configuración de xremap ajena al perfil.")
             xremap.check_available()
-        if target:
-            xremap.validate(target)
-        print("xremap:", "reactivar" if target else "retirar", "el servicio de teclado (sudo).")
+        if new:
+            xremap.validate(new)
+        print("xremap:", "reactivar" if new else "retirar", "el servicio de teclado (sudo).")
     if dry_run:
         return
     for proc in ("plasmashell", "kwin_wayland", "kwin_x11", "kactivitymanage", "kglobalacceld"):
@@ -203,8 +223,8 @@ def restore(original, dry_run, snapshot=None):
     # Keep a separate recovery copy of everything about to be overwritten.
     recovery = capture(files, touchpad_groups=files.get(touchpad.FILE, ()))
     with ExitStack() as stack:
-        if current != target:
-            stack.enter_context(restore_keyboard(current, target, STATE / "snapshots" / recovery))
+        if keyboard:
+            stack.enter_context(restore_keyboard(current, target, STATE / "snapshots" / recovery, files))
         if not partial:
             db = stack.enter_context(closing(sqlite3.connect(DATABASE.as_uri() + "?mode=rw", uri=True)))
             stack.enter_context(db)
@@ -216,6 +236,8 @@ def restore(original, dry_run, snapshot=None):
             path = safe_path(name)
             if name == touchpad.FILE:
                 touchpad.restore(path, saved)
+            elif partial and name in xremap.SHORTCUT_FILES:
+                restore_shortcuts(path, saved)
             elif saved:
                 write(path, saved.read_bytes(), saved.stat().st_mode & 0o777)
             else:

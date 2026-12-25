@@ -62,14 +62,14 @@ To install just ArtCraft Launcher, add `--no-artcraft-apps` to both installation
 
 The profile keeps your language, keyboard layout, and display scaling. It enables natural scrolling on the touchpad. Drivers and the kernel are managed separately.
 
-**Copy and paste with `Super` (optional).** Add `--xremap` to both installation commands to use `Win+C` and `Win+V` on a physical keyboard. The installer requests `sudo` for the keyboard service. Updates preserve your choice. [Supported terminals, permissions, and how to turn it off](docs/guide.md#copy-and-paste-with-xremap).
+**Copy and paste with `Super` is on by default.** Capture a region with `Win+Shift+S` and press `Win+V` in Konsole. The shell gets a private temporary path. Supported chat clients receive their image attachment shortcut. The profile unbinds Klipper’s `Win+V` and requests `sudo` for the keyboard service. To keep KDE’s shortcuts, add `--no-xremap` to both commands. [Terminals, permissions, and restoration](docs/guide.md#copy-and-paste-with-xremap).
 
 ## Shortcuts
 
 | Keys | Action |
 |---|---|
 | `Win`, then type | Search in Start |
-| `Win+C` · `Win+V` with `--xremap` | Copy · paste. `Ctrl+C` still interrupts processes in the terminal. |
+| `Win+C` · `Win+V` | Copy · paste. `Ctrl+C` still interrupts processes in the terminal. |
 | `Win+E` | Open Files (Nautilus) |
 | `Space` in Files | Open or close a preview of the selected file |
 | `Ctrl+click` · `Shift+click` | Toggle individual files · select a range |

@@ -1,7 +1,8 @@
 [Unit]
 Description=Plasma W11: active window for copy and paste
 PartOf=graphical-session.target
-After=plasma-kwin_wayland.service
+Requires=plasma-w11-terminal-paste.service
+After=plasma-kwin_wayland.service plasma-w11-terminal-paste.service
 ConditionEnvironment=XDG_SESSION_TYPE=wayland
 
 [Service]

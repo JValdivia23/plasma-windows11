@@ -145,7 +145,8 @@ class StoreTests(unittest.TestCase):
         self.enterContext(patch.multiple(profile, HOME=self.home, APPS=self.apps, SHARE=self.home / ".local/share",
                                          FILE_MANAGER_SERVICE=service, STATE=state, ACTIVE=active))
         self.enterContext(patch.object(store, "UI", ui))
-        self.enterContext(patch("shortcuts.Shortcuts"))
+        self.keys = self.enterContext(patch("shortcuts.Shortcuts")).return_value
+        self.keys.klipper_owner.return_value = None
         self.pending = self.enterContext(patch("profile.touchpad.pending", return_value=[]))
         self.preview = self.enterContext(patch("profile.verify_preview"))
         self.enterContext(patch("profile.battery.initial_mode", return_value=None))
@@ -162,7 +163,7 @@ class StoreTests(unittest.TestCase):
         proc = self.enterContext(patch("subprocess.run"))
         proc.return_value.returncode = 0
         self.enterContext(redirect_stdout(io.StringIO()))
-        args = Namespace(profile="base", native=False, shelly=None, xremap=None, artcraft_launcher=False,
+        args = Namespace(profile="base", native=False, shelly=None, xremap=False, artcraft_launcher=False,
                          artcraft_apps=None, dry_run=True, reapply=False,
                          install_deps=False, wallpaper="sky", bloom_dir=None)
         return args, active, ui, proc, panel
@@ -310,6 +311,7 @@ class StoreTests(unittest.TestCase):
         with closing(sqlite3.connect(backups.DATABASE)) as db, db:
             db.execute("INSERT INTO ResourceLink VALUES (':global',?,?)", (backups.AGENT, "custom"))
         args.xremap = args.dry_run = True
+        self.keys.klipper_owner.return_value = "plasmashell"
         exe = str(ui)
         with patch.object(xremap, "PACKAGED", ui), patch.object(xremap, "configure") as configure, \
                 patch.object(xremap, "disable") as disable, \
@@ -321,6 +323,7 @@ class StoreTests(unittest.TestCase):
                 patch("profile.shutil.which", side_effect=lambda cmd: cmd if cmd == "setfacl" else None):
             profile.install(args)
             configure.assert_not_called()
+            self.keys.set_klipper.assert_not_called()
             self.assertEqual(backups.read_json(active), first)
             args.dry_run = False
             configure.side_effect = RuntimeError("falló el puente")
@@ -333,7 +336,10 @@ class StoreTests(unittest.TestCase):
             configure.assert_called_once_with(None, exe)
             second = backups.read_json(active)
             self.assertEqual(second["xremap"], exe)
-            self.assertEqual(set(backups.restore_plan(False)[1]), xremap.FILES)
+            self.assertEqual(second["klipper"], "plasmashell")
+            self.keys.set_klipper.assert_called_with("plasmashell", restore=False)
+            self.keys.klipper_owner.return_value = None
+            self.assertEqual(set(backups.restore_plan(False)[1]), xremap.FILES | xremap.SHORTCUT_FILES)
             for path, data in xremap.user_files(exe).items():
                 self.assertEqual((self.home / path).read_bytes(), data)
             args.xremap = None
@@ -349,7 +355,13 @@ class StoreTests(unittest.TestCase):
             disable.side_effect = None
             profile.install(args)
             disable.assert_called_with(exe)
+            self.keys.set_klipper.assert_called_with("plasmashell", restore=True)
+            self.keys.remove_terminal.assert_called()
             configure.assert_called_with(exe, None)
+            disabled = backups.read_json(active)
+            args.xremap = None
+            profile.install(args)
+            self.assertEqual(backups.read_json(active), disabled)
             self.assertFalse(set(backups.read_json(active)["managed"]) & xremap.FILES)
             self.assertFalse(any((self.home / path).exists() for path in xremap.FILES))
             proc.return_value.returncode = 1
@@ -365,14 +377,14 @@ class StoreTests(unittest.TestCase):
             with patch.object(backups, "write", side_effect=fail_bridge):
                 with self.assertRaisesRegex(OSError, "sin espacio"):
                     backups.restore(False, False)
-            enable.assert_called_once_with(exe)
+            enable.assert_called_once_with(exe, legacy=False)
             remove.assert_called_once_with(exe)
             enable.reset_mock()
             remove.reset_mock()
             self.assertFalse(backups.read_json(active)["xremap"])
             self.assertFalse(any((self.home / path).exists() for path in xremap.FILES))
             backups.restore(False, False)
-            enable.assert_called_once_with(exe)
+            enable.assert_called_once_with(exe, legacy=False)
             self.assertEqual(backups.read_json(active), second)
             self.assertTrue(all((self.home / path).is_file() for path in xremap.FILES))
             backups.restore(False, False)
@@ -383,15 +395,18 @@ class StoreTests(unittest.TestCase):
         self.tray_switch.assert_called_once()
         profile.configure_kwin.assert_called_once()
 
-    def test_xremap_dependency_is_opt_in_for_all_profiles(self):
+    def test_xremap_is_default_for_all_profiles_and_dependencies_require_consent(self):
         args, active, ui, proc, panel = self.simulated_session()
         ui.touch(mode=0o755)
-        args.xremap = True
+        args.xremap = None
         exe = self.home / "missing-xremap"
-        with patch.object(xremap, "STANDALONE", exe), patch.object(xremap, "select", return_value=str(exe)), \
+        with patch.object(xremap, "STANDALONE", exe), patch.object(xremap, "select", return_value=str(exe)) as select, \
                 patch.object(xremap, "install_dependency") as install, patch.object(xremap, "configure") as setup:
             for args.profile in ("base", "surface-go3", "huawei-d14"):
                 profile.install(args)
+                select.assert_called_with(True, None, self.keys)
+            for package in xremap.PACKAGES:
+                proc.assert_any_call(["pacman", "-Qq", package], capture_output=True)
             args.dry_run = False
             with self.assertRaisesRegex(RuntimeError, "--install-deps"):
                 profile.install(args)
@@ -413,6 +428,72 @@ class StoreTests(unittest.TestCase):
                 remove.assert_called_once_with(str(exe))
             self.assertFalse(active.exists())
             self.assertFalse(any((self.home / path).exists() for path in xremap.FILES))
+
+    def test_existing_profile_gets_default_and_remembers_opt_out(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        previous = backups.read_json(active)
+        del previous["xremap_enabled"]
+        backups.save_json(active, previous)
+        args.xremap = None
+        with patch.object(xremap, "PACKAGED", ui), patch.object(xremap, "configure") as configure, \
+                patch.object(xremap, "select", side_effect=lambda choice, old, keys: str(ui) if choice else None), \
+                patch.object(xremap, "disable"), \
+                patch("profile.shutil.which", side_effect=lambda cmd: cmd if cmd == "setfacl" else None):
+            profile.install(args)
+            configure.assert_called_once_with(None, str(ui))
+            self.assertTrue(backups.read_json(active)["xremap_enabled"])
+            args.xremap = False
+            profile.install(args)
+            args.xremap = None
+            profile.install(args)
+            self.assertFalse(backups.read_json(active)["xremap_enabled"])
+            self.assertFalse((self.home / xremap.PASTE_UNIT).exists())
+        panel.assert_called_once()
+
+    def test_upgrade_and_restore_of_the_text_only_bridge(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        profile.install(args)
+        previous = backups.read_json(active)
+        del previous["xremap_enabled"]
+        previous.update(xremap=str(ui), managed=previous["managed"] + sorted(xremap.LEGACY_FILES))
+        backups.save_json(active, previous)
+        args.xremap = None
+        self.keys.klipper_owner.return_value = "plasmashell"
+        profile.loaded.side_effect = lambda name: name == "xremap" or (self.home / xremap.PASTE_UNIT).exists()
+        with patch.object(xremap, "PACKAGED", ui), patch.object(xremap, "configure") as configure, \
+                patch.object(xremap, "select", return_value=str(ui)), \
+                patch.object(xremap, "enable_system") as enable, patch.object(xremap, "remove_system") as remove, \
+                patch.object(xremap, "installed_files", return_value=set()), patch.object(xremap, "validate"), \
+                patch("profile.shutil.which", side_effect=lambda cmd: cmd if cmd == "setfacl" else None):
+            backups.write(self.home / xremap.USER_UNIT, b"previous unit")
+            backups.write(self.home / xremap.WANTS, xremap.user_files(str(ui))[xremap.WANTS])
+            configure.side_effect = RuntimeError("no se pudo activar")
+            with self.assertRaisesRegex(RuntimeError, "no se pudo activar"):
+                profile.install(args)
+            enable.assert_called_once_with(str(ui), legacy=True)
+            self.assertEqual(backups.read_json(active), previous)
+            self.assertEqual((self.home / xremap.USER_UNIT).read_bytes(), b"previous unit")
+            self.assertFalse((self.home / xremap.PASTE_UNIT).exists())
+            enable.reset_mock()
+            configure.reset_mock(side_effect=True)
+            profile.install(args)
+            configure.assert_called_once_with(str(ui), str(ui))
+            self.keys.set_klipper.assert_called_with("plasmashell", restore=False)
+            self.assertEqual(backups.read_json(active)["klipper"], "plasmashell")
+            self.assertTrue((self.home / xremap.PASTE_UNIT).exists())
+            proc.return_value.returncode = 1
+            backups.restore(False, False)
+            remove.assert_called_once_with(str(ui))
+            enable.assert_called_once_with(str(ui), legacy=True)
+            self.assertEqual(backups.read_json(active), previous)
+            self.assertEqual((self.home / xremap.USER_UNIT).read_bytes(), b"previous unit")
+            self.assertFalse((self.home / xremap.PASTE_UNIT).exists())
+        panel.assert_called_once()
 
     def test_preview_only_upgrade_keeps_layout_favorites_and_restore_point(self):
         args, active, ui, proc, panel = self.simulated_session()

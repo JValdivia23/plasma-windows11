@@ -266,15 +266,29 @@ class FakeShortcuts(shortcuts.Shortcuts):
 
 
 class ShortcutTests(unittest.TestCase):
-    def test_xremap_preserves_klipper_and_detects_conflicts_on_both_sides(self):
+    def test_xremap_moves_only_super_v_and_detects_conflicts_on_both_sides(self):
         bus = FakeShortcuts()
         klipper = ("plasmashell", "show-on-mouse-pos")
-        bus.values[klipper] = {(shortcuts.META | ord("V"), 0, 0, 0)}
+        alt = (shortcuts.META | shortcuts.SHIFT | ord("V"), 0, 0, 0)
+        bus.values[klipper] = {(shortcuts.WIN_V, 0, 0, 0), alt}
         bus.check_clipboard()
         bus.apply()
-        self.assertEqual(bus.owners(shortcuts.META | ord("V")), {klipper})
+        self.assertEqual(bus.klipper_owner(), "plasmashell")
+        with self.assertRaisesRegex(RuntimeError, "Win\\+V"):
+            bus.check_clipboard(installed=True)
+        bus.set_klipper("plasmashell", restore=False)
+        self.assertEqual(bus.values[klipper], {alt})
+        self.assertIsNone(bus.klipper_owner())
+        with self.assertRaisesRegex(RuntimeError, "KWin"):
+            bus.check_clipboard(installed=True)
+        bus.values[shortcuts.TERMINAL] = {(shortcuts.PASTE, 0, 0, 0)}
+        bus.check_clipboard(installed=True)
+        bus.set_klipper(None, restore=True)
+        self.assertEqual(bus.values[klipper], {alt})
+        bus.set_klipper("plasmashell", restore=True)
+        self.assertEqual(bus.values[klipper], {alt, (shortcuts.WIN_V, 0, 0, 0)})
         other = ("other", "show-on-mouse-pos")
-        for code in (shortcuts.META | ord("C"), shortcuts.META | ord("V"),
+        for code in (shortcuts.META | ord("C"), shortcuts.WIN_V, shortcuts.PASTE,
                      shortcuts.CTRL | shortcuts.INSERT, shortcuts.CTRL | shortcuts.SHIFT | ord("C")):
             bus.values[other] = {(code, 0, 0, 0)}
             with self.assertRaisesRegex(RuntimeError, "Conflicto con xremap"):
