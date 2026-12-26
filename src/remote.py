@@ -237,7 +237,8 @@ def desktop(alias, user):
             match = re.fullmatch(r"sha256 fingerprint=((?:[A-F0-9]{2}:){31}[A-F0-9]{2})", line, re.I)
             require(match and tunnel.poll() is None, "No se pudo verificar el certificado de KRDP por SSH.")
             fingerprint = match[1].replace(":", "").lower()
-            run("xfreerdp3", f"/v:127.0.0.1:{port}", f"/u:{user}", f"/cert:fingerprint:sha256:{fingerprint}",
+            # Never offer to trust an unrecognized self-signed certificate.
+            run("xfreerdp3", f"/v:127.0.0.1:{port}", f"/u:{user}", f"/cert:deny,fingerprint:sha256:{fingerprint}",
                 "/from-stdin:force", "/size:85%", "+smart-sizing", "-clipboard", "/audio-mode:2",
                 "/t:Soporte · Plasma", "/log-level:ERROR")
         finally:

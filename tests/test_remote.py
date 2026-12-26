@@ -129,7 +129,7 @@ class RemoteTests(unittest.TestCase):
         cmd = popen.call_args.args[0]
         self.assertIn("-oStrictHostKeyChecking=yes", cmd)
         self.assertRegex(cmd[cmd.index("-L") + 1], r"^127\.0\.0\.1:\d+:127\.0\.0\.1:3389$")
-        self.assertIn("/cert:fingerprint:sha256:" + "ac" * 32, run.call_args.args)
+        self.assertIn("/cert:deny,fingerprint:sha256:" + "ac" * 32, run.call_args.args)
         self.assertIn("-clipboard", run.call_args.args)
         self.assertIn("/from-stdin:force", run.call_args.args)
         tunnel.stdin.close.assert_called_once()
