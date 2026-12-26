@@ -39,7 +39,7 @@ Use your **Plasma 6.8.x Wayland** session. You need a single panel with Kickoff,
 |---|---|---:|---|
 | `base` | Desktop or laptop | 46 px | Simulation |
 | `surface-go3` | Microsoft Surface Go 3 with on-screen keyboard | 48 px | Tested on CachyOS with Plasma 6.8.4 |
-| `huawei-d14` | Huawei MateBook D14 | 44 px | Simulation; hardware testing pending |
+| `huawei-d14` | Huawei MateBook D14 | 44 px | Tested on CachyOS with Plasma 6.8.4 |
 
 **1. Clone the project and preview the installation.** Replace `base` with your profile in both steps. Run the scripts as your regular user, without `sudo`.
 
@@ -63,6 +63,10 @@ To install just ArtCraft Launcher, add `--no-artcraft-apps` to both installation
 The profile keeps your language, keyboard layout, and display scaling. It enables natural scrolling on the touchpad. Drivers and the kernel are managed separately.
 
 **Copy and paste with `Super` is on by default.** Capture a region with `Win+Shift+S` and press `Win+V` in Konsole. The shell gets a private temporary path. Supported chat clients receive their image attachment shortcut. The profile unbinds Klipper’s `Win+V` and requests `sudo` for the keyboard service. To keep KDE’s shortcuts, add `--no-xremap` to both commands. [Terminals, permissions, and restoration](docs/guide.md#copy-and-paste-with-xremap).
+
+### Optional icons for Files
+
+`./icons.sh` adds Word, Excel and PowerPoint document icons and colorful places in the Nautilus sidebar. If you have Windows 11, you can import icons from your installation for use on that computer. [Requirements, import, and removal](docs/guide.md#files-icons).
 
 ### Optional microphone for video calls
 
@@ -89,7 +93,7 @@ When an app has focus, `Alt+F4` closes its window. [See all shortcuts](docs/guid
 
 ## Restore your desktop
 
-If you installed the optional microphone, remove it separately with `./audio.sh --stock`.
+Remove optional modules separately: `./icons.sh --stock` for Files icons and `./audio.sh --stock` for the microphone.
 
 To restore just the KDE system tray or battery indicator, run `./tray.sh --stock` or `./battery.sh --stock` in your current session. Run the same command without `--stock` to re-enable the profile’s version.
 

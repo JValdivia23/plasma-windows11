@@ -226,7 +226,7 @@ cd ~/Projects/plasma-windows11
 |---|---:|---|
 | `base` | 46 px lógicos | Base común y aplicaciones que encuentre instaladas. |
 | `surface-go3` | 48 px | Añade Cámara Surface si existe, comprueba el teclado virtual y conserva la configuración táctil. |
-| `huawei-d14` | 44 px | Portátil sin ajustes específicos de la Surface. Pendiente de prueba en el equipo físico. |
+| `huawei-d14` | 44 px | Probado en la MateBook D14 con CachyOS y Plasma 6.8.4. |
 
 Para la MateBook, copia el directorio del proyecto y cambia `surface-go3` por `huawei-d14` en ambos comandos. No copies las configuraciones, las copias de seguridad, los controladores ni los identificadores de pantalla de otro equipo.
 
@@ -240,6 +240,24 @@ Para la MateBook, copia el directorio del proyecto y cambia `surface-go3` por `h
 - Las entradas de aplicación locales conservan las acciones del sistema y añaden términos de búsqueda en español e inglés. Solo cambia el nombre de Shelly. Al actualizar esas aplicaciones, ejecuta de nuevo el instalador para incorporar los cambios de sus archivos `.desktop`. Comprueba primero cualquier edición manual.
 - Dolphin continúa disponible. `inode/directory`, el servicio D-Bus `org.freedesktop.FileManager1`, las ubicaciones de Inicio y el primer anclaje apuntan a Nautilus. Las aplicaciones con un explorador integrado o llamadas directas a otro programa pueden abrir sus propios diálogos.
 - Los controles de ventana de GTK/libadwaita y algunas aplicaciones los dibuja la propia aplicación. Se conservan el idioma, las fuentes instaladas, el teclado, la configuración de pantalla, la red, los controladores, el arranque y el inicio de sesión. En la bandeja siguen disponibles los módulos de Plasma.
+
+## Iconos de Archivos
+
+Con el tema `PlasmaW11` activo, instala `nautilus-python` y ejecuta `./icons.sh` en tu sesión. Esta opción usa los SVG del tema para los documentos de Word, Excel y PowerPoint. La extensión da color a los marcadores, los directorios personales, la papelera y los discos internos. Conserva las alertas de marcadores inaccesibles, las acciones de expulsión, las asociaciones, las miniaturas y la vista previa con Espacio.
+
+**Importación local opcional.** Si dispones de los permisos necesarios, puedes usar los iconos de tu propia instalación de Windows 11. Para este paso necesitas `python-pefile` y `python-pillow`. Con Windows ya montado en solo lectura, sustituye `/mnt/Windows` por su raíz:
+
+```sh
+./icons.sh --windows /mnt/Windows --dry-run
+./icons.sh --windows /mnt/Windows
+./icons.sh --check
+```
+
+El importador lee recursos de `Windows/SystemResources`, Office16 y Google Drive para escritorio, sin ejecutar programas de Windows. Usa los identificadores comprobados en la MateBook; pueden variar en otras versiones. Si falta un editor, usa su icono de ArtCraft. Si encuentra Drive, usa su logotipo para `~/Google Drive`. Funciona con archivos DOC, DOCX, DOCM, XLS, XLSX, XLSM, PPT, PPTX y PPTM. Los documentos con miniatura propia pueden mostrarla en lugar del icono.
+
+Los PNG se guardan en `~/.local/share/plasma-w11-icons/`. La extensión `~/.local/share/nautilus-python/extensions/plasma-w11-icons.py` los habilita solo dentro de Nautilus. No se distribuyen recursos de Windows, Office ni Drive. Puedes desmontar Windows tras la importación. `./icons.sh` actualiza la extensión conservando la importación. `./icons.sh --check` comprueba los archivos instalados; `./icons.sh --stock` retira el módulo y se detiene si detecta ediciones locales.
+
+Termina las transferencias antes de cerrar Archivos con `nautilus -q`. Vuelve a abrirlo con `Win+E`. Comprueba la barra lateral y ambas vistas después de actualizar Nautilus: la barra depende de los controles internos de la versión 51. `python3 -B tests/icons_gtk.py` prueba la búsqueda de iconos y filas simuladas en GTK 4.
 
 ## Micrófono para videollamadas
 

@@ -226,7 +226,7 @@ cd ~/Projects/plasma-windows11
 |---|---:|---|
 | `base` | 46 logical px | Common settings and the installed apps it detects. |
 | `surface-go3` | 48 px | Adds Surface Camera if present, checks the on-screen keyboard, and preserves touch settings. |
-| `huawei-d14` | 44 px | Laptop profile without Surface-specific settings. Hardware testing is pending. |
+| `huawei-d14` | 44 px | Tested on the MateBook D14 with CachyOS and Plasma 6.8.4. |
 
 For the MateBook, copy the project directory and replace `surface-go3` with `huawei-d14` in both commands. Leave configuration files, backups, drivers, and display IDs on their original machine.
 
@@ -240,6 +240,24 @@ For the MateBook, copy the project directory and replace `surface-go3` with `hua
 - Local app entries keep the system actions and add English and Spanish search terms. Only Shelly’s display name changes. After updating these apps, rerun the installer to pick up changes to their `.desktop` files. Review any manual edits first.
 - Dolphin stays available. `inode/directory`, the `org.freedesktop.FileManager1` D-Bus service, locations in Start, and the first taskbar pin point to Nautilus. Apps with an embedded file browser or direct calls to another program can open their own dialogs.
 - GTK/libadwaita apps and some other programs draw their own window controls. The profile preserves your language, installed fonts, keyboard layout, display settings, network, drivers, boot configuration, and login settings. Plasma modules remain available in the system tray.
+
+## Files icons
+
+With the `PlasmaW11` theme active, install `nautilus-python` and run `./icons.sh` in your session. This uses the theme's SVGs for Word, Excel and PowerPoint files. The extension adds color to bookmarks, personal folders, Trash and internal disks, preserving missing-bookmark warnings, eject buttons, associations, thumbnails and Space previews.
+
+**Optional local import.** If you have permission, you can use icons from your own Windows 11 installation. This step requires `python-pefile` and `python-pillow`. With Windows already mounted read-only, substitute your Windows root for `/mnt/Windows`:
+
+```sh
+./icons.sh --windows /mnt/Windows --dry-run
+./icons.sh --windows /mnt/Windows
+./icons.sh --check
+```
+
+The importer reads resources from `Windows/SystemResources`, Office16 and Google Drive for desktop without running Windows programs. Resource IDs were checked on the MateBook and may differ in other versions. Missing editors fall back to their ArtCraft icons. When available, the Drive logo is used for `~/Google Drive`. Supported formats are DOC, DOCX, DOCM, XLS, XLSX, XLSM, PPT, PPTX and PPTM. Files with their own thumbnails can display those in place of icons.
+
+PNGs stay in `~/.local/share/plasma-w11-icons/`. The extension `~/.local/share/nautilus-python/extensions/plasma-w11-icons.py` enables them only inside Nautilus. The repository distributes no Windows, Office or Drive resources. You can unmount Windows after import. `./icons.sh` updates the extension while keeping imported icons. `./icons.sh --check` verifies installed files; `./icons.sh --stock` removes the module and stops if it detects local edits.
+
+Finish transfers before quitting Files with `nautilus -q`. Reopen it with `Win+E`. Check the sidebar and both views after Nautilus upgrades: the sidebar uses internal widgets from version 51. `python3 -B tests/icons_gtk.py` tests icon lookup and simulated rows with GTK 4.
 
 ## Microphone for video calls
 
