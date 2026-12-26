@@ -1,0 +1,8 @@
+[Unit]
+Description=Private SSH support connection
+PartOf=plasma-w11-support.socket
+
+[Service]
+ExecStart=/usr/bin/sshd -i -e -f /etc/plasma-w11-support.conf
+StandardInput=socket
+StandardError=journal

@@ -241,6 +241,39 @@ For the MateBook, copy the project directory and replace `surface-go3` with `hua
 - Dolphin stays available. `inode/directory`, the `org.freedesktop.FileManager1` D-Bus service, locations in Start, and the first taskbar pin point to Nautilus. Apps with an embedded file browser or direct calls to another program can open their own dialogs.
 - GTK/libadwaita apps and some other programs draw their own window controls. The profile preserves your language, installed fonts, keyboard layout, display settings, network, drivers, boot configuration, and login settings. Plasma modules remain available in the system tray.
 
+## Remote support
+
+Unattended access allows someone to read and change the user's files, use their terminal and control their desktop. Agree on permissions and revocation first. The local screen remains visible. The computer must be powered on, online and awake. SSH is available after boot with networking; desktop sharing requires a logged-in Plasma session and access to KDE Wallet. Sleep and screen locking stay unchanged.
+
+1. Use a personal Tailscale network with two-factor authentication. Connect both devices with the same account. Limit network grants to the support client and TCP 2222 on the destination. Avoid sharing devices and check both device expiration dates in the admin console. Leave the **Tailscale SSH** server off: this module uses OpenSSH with an additional key. Leave router ports closed.
+2. Install `tailscale openssh freerdp` on the Linux client and `tailscale openssh krdp` on the Plasma 6.8 Wayland machine. Enable `tailscaled.service` at boot. For a new network, run `sudo tailscale up --accept-dns=false --accept-routes=false` on each device, adding `--shields-up` only on the client. Sign in through your browser. The Plasma host needs to receive Tailscale connections. Review other services before joining.
+3. On the client generate a **new** key with `ssh-keygen -t ed25519 -a 64 -f ~/.ssh/support_ed25519` and choose a passphrase. Transfer **only** the `.pub` file to the Plasma host using a trusted channel. Compare the `ssh-keygen -lf` fingerprint on both ends. Keep pairing files, addresses and credentials out of the repository.
+4. In a local Plasma session with no other SSH or KRDP servers, substitute your support computer's exact Tailscale hostname for `CLIENT`. These commands install a systemd socket and a loopback restriction for KRDP, using `sudo` for system files.
+
+```sh
+./remote.sh --peer CLIENT --key /path/to/support_ed25519.pub --dry-run
+./remote.sh --peer CLIENT --key /path/to/support_ed25519.pub
+```
+
+5. Only after confirming the loopback restriction, open **System Settings → Security & Privacy → Remote Desktop**. Create a `soporte` user with a separate password, retain KDE's generated certificate, disable system password login and exclusive mode. Enable the server and autostart. Confirm the sharing permission if prompted by KDE. Run `./remote.sh --check`.
+6. Configure an SSH alias before general rules on the client. Substitute the Tailscale IPv4 address of the Plasma host and the Linux login for `PRIVATE_IP` and `USER`. Check the host fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the Plasma host's local screen. Use `ssh -o StrictHostKeyChecking=ask help-pc` once and accept only an exact match.
+
+```sshconfig
+Host help-pc
+    HostName PRIVATE_IP
+    User USER
+    Port 2222
+    IdentityFile ~/.ssh/support_ed25519
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+    PasswordAuthentication no
+    ForwardAgent no
+```
+
+Use `ssh help-pc`, `sftp help-pc` or, from a copy of the project on the client, `./remote.sh --desktop help-pc`. Enter the `soporte` password in the terminal. For a different name, use `--rdp-user NAME`. The viewer checks the KDE certificate through SSH and closes the tunnel on exit. Clipboard and disk sharing are disabled. Also test from a different network and after logging back in. Check `tailscale status`, `./remote.sh --check` and KDE Wallet if necessary. Review and repeat pairing if either Tailscale address changes.
+
+**Revoke.** Run `sudo tailscale down` on the Plasma host to disconnect. Remove lost clients in the Tailscale admin console. Close existing sessions, then run `./remote.sh --stock --dry-run` and `./remote.sh --stock` locally. This disables KRDP and removes the dedicated SSH configuration, the authorized public key and the KRDP loopback restriction. Delete the support user in KDE if no longer needed. Enabling KRDP again without the module can expose it on other interfaces. Packages, Tailscale and SSH host keys remain. This module is managed separately from `./uninstall.sh`.
+
 ## Files icons
 
 With the `PlasmaW11` theme active, install `nautilus-python` and run `./icons.sh` in your session. This uses the theme's SVGs for Word, Excel and PowerPoint files. The extension adds color to bookmarks, personal folders, Trash and internal disks, preserving missing-bookmark warnings, eject buttons, associations, thumbnails and Space previews.

@@ -64,6 +64,10 @@ The profile keeps your language, keyboard layout, and display scaling. It enable
 
 **Copy and paste with `Super` is on by default.** Capture a region with `Win+Shift+S` and press `Win+V` in Konsole. The shell gets a private temporary path. Supported chat clients receive their image attachment shortcut. The profile unbinds Klipper’s `Win+V` and requests `sudo` for the keyboard service. To keep KDE’s shortcuts, add `--no-xremap` to both commands. [Terminals, permissions, and restoration](docs/guide.md#copy-and-paste-with-xremap).
 
+### Optional remote support
+
+`./remote.sh` lets you help someone with their permission from one trusted computer over Tailscale. It provides SSH, SFTP and KDE desktop sharing through an SSH tunnel. The regular profile installer leaves remote support disabled. [Pairing, verification, and removal](docs/guide.md#remote-support).
+
 ### Optional icons for Files
 
 `./icons.sh` adds Word, Excel and PowerPoint document icons and colorful places in the Nautilus sidebar. If you have Windows 11, you can import icons from your installation for use on that computer. [Requirements, import, and removal](docs/guide.md#files-icons).

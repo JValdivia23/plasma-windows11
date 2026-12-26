@@ -1,0 +1,12 @@
+[Unit]
+Description=Private SSH support over Tailscale
+
+[Socket]
+BindToDevice=tailscale0
+ListenStream=@ADDRESS@:2222
+FreeBind=yes
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sys-subsystem-net-devices-tailscale0.device

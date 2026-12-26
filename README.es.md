@@ -64,6 +64,10 @@ El perfil conserva el idioma, el teclado y la escala de pantalla. Activa el desp
 
 **Copiar y pegar con `Super` viene activado por defecto.** Haz un recorte con `Win+Mayús+S` y pulsa `Win+V` en Konsole. En el shell se pega una ruta temporal privada. En chats compatibles se solicita adjuntar la imagen. El perfil libera `Win+V` de Klipper y pide `sudo` para el servicio de teclado. Para conservar los atajos de KDE, añade `--no-xremap` a ambos comandos. [Terminales, permisos y restauración](docs/guia.md#copiar-y-pegar-con-xremap).
 
+### Soporte remoto opcional
+
+`./remote.sh` permite ayudar a otra persona, con su permiso, desde un equipo de confianza por Tailscale. Incluye SSH, SFTP y escritorio compartido de KDE mediante un túnel SSH. La instalación habitual del perfil deja todo esto desactivado. [Emparejar equipos, comprobar el acceso y retirarlo](docs/guia.md#soporte-remoto).
+
 ### Iconos opcionales para Archivos
 
 `./icons.sh` añade iconos de Word, Excel y PowerPoint y da color a los lugares de la barra lateral de Nautilus. Si tienes Windows 11, puedes importar los iconos de tu instalación para usarlos en ese equipo. [Requisitos, importación y retirada](docs/guia.md#iconos-de-archivos).
