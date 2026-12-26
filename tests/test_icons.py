@@ -30,6 +30,18 @@ class IconsTests(unittest.TestCase):
                 self.assertEqual(files[icons.ROOT + f"PlasmaW11/explorer/scalable/{name}.svg"], expected)
         self.assertIn(b"Directories=explorer/scalable,places,apps", files[icons.INDEX])
 
+    def test_office16_document_resources(self):
+        # Groups selected by the Windows DefaultIcon values, in legacy,
+        # Open XML and macro-enabled order. PPTICO group 1318 has a macro badge.
+        for exe, family, groups in (
+            ("WORDICON", "doc docx docm", (201, 215, 217)),
+            ("XLICONS", "xls xlsx xlsm", (288, 258, 290)),
+            ("PPTICO", "ppt pptx pptm", (1317, 1310, 1319)),
+        ):
+            for ext, group in zip(family.split(), groups, strict=True):
+                mime = Gio.content_type_guess("sample." + ext, None)[0]
+                self.assertEqual(icons.OFFICE[exe + ".EXE"][1][group], Gio.content_type_get_icon(mime).get_names()[0])
+
     def test_only_own_files_and_local_edits_are_protected(self):
         files = icons.payload(None)
         icons.apply({}, files, True)

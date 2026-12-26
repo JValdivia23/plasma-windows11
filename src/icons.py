@@ -41,7 +41,7 @@ OFFICE = {
     }),
     "PPTICO.EXE": ("deckcraft", {
         1317: "application-vnd.ms-powerpoint",
-        1318: "application-vnd.openxmlformats-officedocument.presentationml.presentation",
+        1310: "application-vnd.openxmlformats-officedocument.presentationml.presentation",
         1319: "application-vnd.ms-powerpoint.presentation.macroEnabled.12",
     }),
 }
