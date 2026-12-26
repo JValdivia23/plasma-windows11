@@ -19,6 +19,7 @@ import xremap
 SOURCE = Path(__file__).resolve().parents[1] / "desktop/remote"
 STATE = ".local/state/plasma-windows11/remote.json"
 KDE = "app-org.kde.krdpserver.service"
+APP_DEFAULTS = Path("/usr/lib/systemd/user/app-.service.d/10-defaults.conf")
 DROP = f".local/share/systemd/user/{KDE}.d/plasma-w11-loopback.conf"
 SOCKET = "plasma-w11-support.socket"
 SERVICE = "plasma-w11-support@.service"
@@ -103,7 +104,23 @@ def check_files(data, existing):
             if existing else not path.exists(), "Revisa el ajuste local de KRDP.")
 
 
-def preflight(existing):
+def check_krdp_unit(props, existing):
+    """Keep systemd's packaged app lifecycle settings; reject other overrides."""
+    fields = dict(line.split("=", 1) for line in props.splitlines() if "=" in line)
+    require(fields.get("FragmentPath") == f"/usr/lib/systemd/user/{KDE}" and "DropInPaths" in fields,
+            "Revisa la unidad de KRDP.")
+    paths = fields["DropInPaths"].split()
+    if str(APP_DEFAULTS) in paths:
+        xremap.check_path(APP_DEFAULTS)
+        directives = [line.strip() for line in APP_DEFAULTS.read_text().splitlines()
+                      if line.strip() and not line.lstrip().startswith(("#", ";"))]
+        require(directives == ["[Unit]", "PartOf=graphical-session.target", "[Service]", "TimeoutStopSec=10s"],
+                "Revisa los ajustes de systemd para aplicaciones gráficas.")
+        paths.remove(str(APP_DEFAULTS))
+    require(paths == ([str(safe_path(DROP))] if existing else []), "Revisa los ajustes locales de KRDP.")
+
+
+def preflight(existing, *, allow_blocked=False):
     for name in (SOCKET, SERVICE):
         # systemctl show needs an instance, even when inspecting a template.
         unit = name.replace("@.", "@check.")
@@ -112,9 +129,7 @@ def preflight(existing):
         require("FragmentPath=" + expected in props and "DropInPaths=" in props,
                 "Otra unidad o configuración local: " + name)
     props = output("systemctl", "--user", "show", "-p", "FragmentPath,DropInPaths", KDE)
-    require(f"FragmentPath=/usr/lib/systemd/user/{KDE}" in props.splitlines() and
-            "DropInPaths=" + (str(safe_path(DROP)) if existing else "") in props.splitlines(),
-            "Revisa la unidad de KRDP o sus ajustes.")
+    check_krdp_unit(props, existing)
     if not existing:
         for name, user in ((KDE, True), (SOCKET, False)):
             require(not service(name, "is-active", user) and not service(name, "is-enabled", user),
@@ -126,8 +141,10 @@ def preflight(existing):
     require(service(DEVICE, "is-active") and service("tailscaled", "is-enabled"),
             "Activa tailscaled al arrancar y conecta tailscale0.")
     prefs = json.loads(output("tailscale", "debug", "prefs"))
-    require(prefs.get("RunSSH") is False and prefs.get("ShieldsUp") is False,
-            "Revisa Tailscale: se requiere SSH de Tailscale desactivado y recepción de conexiones permitida.")
+    require(prefs.get("RunSSH") is False, "Desactiva el servidor SSH integrado de Tailscale.")
+    if prefs.get("ShieldsUp") is not False:
+        require(allow_blocked and prefs.get("ShieldsUp") is True, "Tailscale bloquea las conexiones entrantes.")
+        print("Tailscale bloquea las conexiones entrantes. Revisa la política de acceso antes de permitirlas.")
     require(not any(service(n, "is-active") or service(n, "is-enabled") for n in ("sshd.service", "sshd.socket")),
             "Hay otro servidor SSH. Revísalo por separado.")
 
@@ -137,7 +154,7 @@ def listening(port):
 
 
 def verify(settings, *, desktop):
-    preflight(True)
+    preflight(True, allow_blocked=not desktop)
     require(service(SOCKET, "is-enabled") and service(SOCKET, "is-active"), "Socket SSH inactivo.")
     require(listening(2222) == [settings["server"] + "%tailscale0:2222"],
             "Comprueba la dirección y la interfaz del socket SSH.")
@@ -258,7 +275,7 @@ def configure(args):
     if previous:
         verify(settings, desktop=False)
         return
-    preflight(False)
+    preflight(False, allow_blocked=True)
     print("Un equipo de Tailscale · SSH/SFTP por llave · escritorio por túnel · sin SSH local ni público")
     if not args.dry_run:
         install(settings, data)

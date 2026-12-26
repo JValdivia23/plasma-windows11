@@ -78,6 +78,25 @@ class RemoteTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 remote.check_files({}, existing)
 
+    def test_packaged_app_defaults_preserve_loopback_and_reject_extra_commands(self):
+        defaults = self.home / "defaults.conf"
+        self.enterContext(patch.object(remote, "APP_DEFAULTS", defaults))
+        check = self.enterContext(patch.object(remote.xremap, "check_path"))
+        defaults.write_text("# systemd\n[Unit]\nPartOf=graphical-session.target\n\n[Service]\nTimeoutStopSec=10s\n")
+        base = f"FragmentPath=/usr/lib/systemd/user/{remote.KDE}\nDropInPaths="
+        own = str(backups.safe_path(remote.DROP))
+        remote.check_krdp_unit(base + str(defaults), False)
+        check.assert_called_once_with(defaults)
+        for paths in (own, f"{own} {defaults}", f"{defaults} {own}"):
+            remote.check_krdp_unit(base + paths, True)
+        for paths in ("", str(defaults), f"{own} /etc/other.conf"):
+            with self.assertRaises(RuntimeError):
+                remote.check_krdp_unit(base + paths, True)
+        with defaults.open("a") as file:
+            file.write("ExecStart=/bin/false\n")
+        with self.assertRaises(RuntimeError):
+            remote.check_krdp_unit(base + str(defaults), False)
+
     def test_failure_unwinds_only_new_files(self):
         config = self.home / "support.conf"
         data = {config: b"config"}
