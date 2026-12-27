@@ -178,6 +178,16 @@ Los paquetes nativos de Arch incluyen `Word`, `Excel` y `PowerPoint` como térmi
 
 El instalador comprueba el tamaño y el SHA-256 de cada descarga con los valores de `src/artcraft.py`. Solo entonces pide confirmación para el lote mediante `sudo pacman -U --needed`. Se respeta la política de firmas de `pacman`. El perfil no añade repositorios ni fuerza cambios de versión. Si detecta ejecutables sin un acceso válido, se detiene para que puedas revisar la instalación.
 
+### Google Meet en la MateBook
+
+El perfil `huawei-d14` activa `meetWindow`. En Google Chrome, abre la reunión, elige **Compartir → Ventana** y confirma la ventana en los selectores de Chrome y KDE. KWin la trae al frente y mantiene la llamada a la derecha, encima de las demás ventanas. Si Chrome abre su miniatura, KWin la coloca ahí. Si no aparece, KWin reduce la ventana de la reunión. Cuando dejas de compartir o cambias de pestaña, recupera el tamaño anterior y el ajuste «Mantener encima».
+
+La activación del foco requiere el aviso de Chrome para una **ventana** en español o inglés, una única captura activa de KWin y una ventana de destino identificable. Si hay varias candidatas y la selección sigue siendo ambigua, elige la ventana manualmente. Las pestañas y la pantalla completa quedan fuera de esta automatización. Se probó con Chrome 159, Plasma 6.8.4 en Wayland y Gwenview.
+
+`./install.sh --profile huawei-d14 --install-deps` incluye `pipewire` y conserva los accesos de perfiles de Chrome que ya estén anclados. Chrome se instala por separado. El servicio de usuario `org.local.MeetWindow` consulta `pw-dump` bajo demanda y solo devuelve a KWin el identificador de la aplicación. No registra títulos ni contenido de la reunión. `./verify.sh` comprueba los archivos, la activación de `meet-window` y la respuesta de D-Bus sin iniciar una presentación.
+
+Si ya tienes la misma versión instalada manualmente, el instalador la reconoce al coincidir los cuatro archivos y guarda una copia antes de incorporarla al perfil. Una instalación distinta o incompleta requiere revisión manual. Al [restaurar](#volver-atras) una actualización exclusiva de Meet se recuperan los archivos anteriores y la clave `meet-windowEnabled`, conservando los demás ajustes de KWin y los favoritos.
+
 ### Energía y batería
 
 Los tres perfiles (`base`, `surface-go3` y `huawei-d14`) incluyen el indicador ampliado. En portátiles con batería interna, PowerDevil 6.8, UPower y el indicador de KDE activo, el instalador lo habilita automáticamente. En equipos sin batería interna se conserva el indicador de KDE.
@@ -343,6 +353,7 @@ La restauración conserva el proyecto, las copias y los paquetes instalados, ent
 python3 -B -m unittest discover -s tests
 node tests/menu.js
 node tests/energy.js
+node tests/meet.js
 ```
 
 Las pruebas de Python usan archivos y una base de datos temporales. Incluyen clasificación clara/oscura, contraste de selección, integridad de Bloom, vistas previas, cambio de indicador y restauración de versiones anteriores. Las pruebas de Node evalúan el tamaño y el centrado de Inicio y los cálculos de energía con datos simulados. `./verify.sh` comprueba los dos temas, la variante activa, el fondo adaptable, la sesión, el panel, la batería cuando corresponda, Nautilus, los archivos instalados, KWin y los atajos. Funciona sin descargar archivos. La prueba física con teclado, dedos y rotación se realiza aparte.

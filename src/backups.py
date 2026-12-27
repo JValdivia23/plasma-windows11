@@ -12,6 +12,7 @@ import tempfile
 
 import artcraft
 import battery
+import meet
 import store
 import touchpad
 import tray
@@ -148,16 +149,20 @@ def restore_plan(original, snapshot=None):
     raise ValueError("La copia solicitada no pertenece a la instalación activa.")
 
 
-def restore_shortcuts(path, saved):
-    """A keyboard-only update owns two actions, not the rest of KGlobalAccel."""
-    from shortcuts import KLIPPER, TERMINAL
+def restore_keys(path, saved, keys):
+    """Restore only the individual settings owned by a partial update."""
     if not saved and not path.exists():
         return
-    for group, key in KLIPPER | {TERMINAL}:
+    for group, key in keys:
         args = ["--group", group, "--key", key]
         value = subprocess.check_output(["kreadconfig6", "--file", str(saved), *args],
                                         text=True).rstrip("\n") if saved else ""
         subprocess.run(["kwriteconfig6", "--file", str(path), *args, value or "--delete"], check=True)
+
+
+def restore_shortcuts(path, saved):
+    from shortcuts import KLIPPER, TERMINAL
+    restore_keys(path, saved, KLIPPER | {TERMINAL})
 
 
 @contextmanager
@@ -191,8 +196,10 @@ def restore_keyboard(current, target, recovery, files):
 def restore(original, dry_run, snapshot=None):
     root, files, manifest = restore_plan(original, snapshot)
     # These updates leave the user's application favorites alone.
+    meet_settings = meet.FILES <= files.keys()
     partial = all(n in (battery.LAYOUT, touchpad.FILE, OFFICE_PREVIEW) or battery.owns(n) or tray.owns(n)
                   or n in SEARCH_UI or n in artcraft.SEARCH_FILES or n in xremap.FILES or n in xremap.SHORTCUT_FILES
+                  or n in meet.FILES or (meet_settings and n == meet.KWINRC)
                   for n in files)
     count = "1 ruta" if len(files) == 1 else f"{len(files)} rutas"
     print(f"Restauración: {root} · {count}" + ("" if partial else " y favoritos globales"))
@@ -238,6 +245,8 @@ def restore(original, dry_run, snapshot=None):
                 touchpad.restore(path, saved)
             elif partial and name in xremap.SHORTCUT_FILES:
                 restore_shortcuts(path, saved)
+            elif partial and name == meet.KWINRC:
+                restore_keys(path, saved, [("Plugins", meet.KEY)])
             elif saved:
                 write(path, saved.read_bytes(), saved.stat().st_mode & 0o777)
             else:

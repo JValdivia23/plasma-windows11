@@ -1,4 +1,6 @@
 {
   "panelHeight": 44,
-  "touch": false
+  "touch": false,
+  "meetWindow": true,
+  "keepChromeProfiles": true
 }

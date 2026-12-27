@@ -17,6 +17,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import artcraft
 import backups
+import meet
 import profile
 import store
 import xremap
@@ -209,6 +210,92 @@ class StoreTests(unittest.TestCase):
         profile.appearance.assert_called_with("light")
         self.assertEqual(panel.call_args.args[-1], "bloom")
         self.assertEqual(network.call_count, 2)
+
+    def test_huawei_meet_install_profile_switch_and_uninstall(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.profile = "huawei-d14"
+        profile.install(args)
+        proc.assert_any_call(["pacman", "-Qq", "pipewire"], capture_output=True)
+        self.assertFalse(any((self.home / n).exists() for n in meet.FILES))
+        args.dry_run = False
+        profile.install(args)
+        first = backups.read_json(active)
+        self.assertTrue(first["meet_window"])
+        self.assertIn(meet.SCRIPT, profile.kwin_scripts(first))
+        self.assertTrue(meet.FILES <= set(first["managed"]))
+        for name, raw in meet.user_files(self.home).items():
+            self.assertEqual((self.home / name).read_bytes(), raw)
+        profile.install(args)
+        self.assertEqual(backups.read_json(active), first)
+        panel.assert_called_once()
+        args.profile = "base"
+        with patch("profile.kset") as kset:
+            profile.install(args)
+            kset.assert_any_call("kwinrc", "Plugins", meet.KEY, "--delete")
+        self.assertFalse((self.home / meet.PACKAGE).exists())
+        self.assertFalse((self.home / meet.SERVICE).exists())
+        self.assertNotIn(meet.SCRIPT, profile.kwin_scripts(backups.read_json(active)))
+        args.profile = "huawei-d14"
+        profile.install(args)
+        proc.return_value.returncode = 1
+        backups.restore(True, False)
+        self.assertFalse(any((self.home / n).exists() for n in meet.FILES))
+        self.assertFalse(active.exists())
+
+    def test_huawei_adopts_only_identical_standalone_build_without_restarting_it(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.profile, args.dry_run = "huawei-d14", False
+        with patch("profile.settings", return_value=dict(profile.settings(args.profile), meetWindow=False)):
+            profile.install(args)
+        old = backups.read_json(active)
+        data = meet.user_files(self.home)
+        for name, raw in data.items():
+            backups.write(self.home / name, raw)
+        before = {n: (self.home / n).stat().st_ino for n in data}
+        profile.loaded.side_effect = lambda name: name == meet.SCRIPT
+        profile.dbus.reset_mock()
+        with patch("profile.kget", return_value="true"), patch("profile.kset") as kset:
+            profile.install(args)
+            kset.assert_not_called()
+        profile.dbus.assert_not_called()
+        panel.assert_called_once()
+        self.assertEqual(before, {n: (self.home / n).stat().st_ino for n in data})
+        self.assertTrue(meet.FILES <= set(backups.read_json(active)["managed"]))
+        self.assertEqual(set(backups.restore_plan(False)[1]), meet.FILES | {meet.KWINRC})
+        with closing(sqlite3.connect(backups.DATABASE)) as db, db:
+            db.execute("INSERT INTO ResourceLink VALUES (':global',?,?)", (backups.AGENT, "added"))
+        proc.return_value.returncode = 1
+        backups.restore(False, False)
+        self.assertIn("added", backups.favorites())
+        self.assertEqual(backups.read_json(active), old)
+        for name, raw in data.items():
+            self.assertEqual((self.home / name).read_bytes(), raw)
+
+    def test_meet_partial_upgrade_preserves_the_panel_and_other_plugins(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.profile, args.dry_run = "huawei-d14", False
+        with patch("profile.settings", return_value=dict(profile.settings(args.profile), meetWindow=False)):
+            profile.install(args)
+        old = backups.read_json(active)
+        with patch("profile.kset") as kset:
+            profile.install(args)
+            kset.assert_called_once_with("kwinrc", "Plugins", meet.KEY, "true")
+        profile.dbus.assert_any_call(profile.KWIN, "/KWin", "reconfigure")
+        profile.dbus.assert_any_call(profile.KWIN, "/Scripting", "start")
+        panel.assert_called_once()
+        self.assertTrue(backups.read_json(active)["complete"])
+        self.assertEqual(set(backups.restore_plan(False)[1]), meet.FILES | {meet.KWINRC})
+        backups.write(self.home / meet.KWINRC, b"[Plugins]\notherEnabled=true\nmeet-windowEnabled=true\n")
+        proc.return_value.returncode = 1
+        backups.restore(False, False)
+        proc.assert_any_call(["kwriteconfig6", "--file", str(self.home / meet.KWINRC), "--group", "Plugins",
+                              "--key", meet.KEY, "--delete"], check=True)
+        self.assertIn("otherEnabled=true", (self.home / meet.KWINRC).read_text())
+        self.assertFalse(any((self.home / n).exists() for n in meet.FILES))
+        self.assertEqual(backups.read_json(active), old)
 
     def test_bloom_download_failure_leaves_desktop_untouched_and_sky_works_offline(self):
         args, active, ui, _, panel = self.simulated_session()

@@ -178,6 +178,16 @@ The native Arch packages include `Word`, `Excel`, and `PowerPoint` as KDE search
 
 The installer checks the size and SHA-256 checksum of each download against the values in `src/artcraft.py`. Only then does it ask you to confirm the batch installation with `sudo pacman -U --needed`. It respects the `pacman` signature policy. The profile adds no repositories and never forces a version change. If it finds executables without a valid launcher, it stops so you can review the installation.
 
+### Google Meet on the MateBook
+
+The `huawei-d14` profile enables `meetWindow`. In Google Chrome, join a meeting, choose **Share → Window**, and confirm the window in the Chrome and KDE pickers. KWin brings the selected window to the front and keeps the call visible on the right. If Chrome opens a picture-in-picture window, KWin positions it there. Otherwise KWin shrinks the meeting window and restores its size and stacking order when you stop sharing or switch tabs.
+
+Automatic focus requires Chrome’s **window** sharing notification in English or Spanish, a single active KWin capture, and an identifiable target. If several windows remain plausible, select the window manually. Tab and full-screen sharing do not trigger this automation. Tested with Chrome 159, Plasma 6.8.4 on Wayland, and Gwenview.
+
+`./install.sh --profile huawei-d14 --install-deps` includes `pipewire` and preserves pinned Chrome profile shortcuts. Install Chrome separately. The `org.local.MeetWindow` user service queries `pw-dump` on demand and returns only the application ID to KWin. It does not log titles or meeting content. `./verify.sh` checks the files, the active and persistent `meet-window` script, and the D-Bus response without starting a presentation.
+
+The installer recognizes an existing standalone installation when all four files match. It takes a snapshot before adopting them. A different or incomplete installation requires manual review. [Restoring](#restore-your-desktop) a Meet-only update recovers the previous files and the `meet-windowEnabled` key while preserving other KWin settings and favorites.
+
 ### Power and battery
 
 All three profiles (`base`, `surface-go3`, and `huawei-d14`) include the expanded battery indicator. The installer enables it automatically on laptops with an internal battery, PowerDevil 6.8, UPower, and the KDE battery indicator active. Devices without an internal battery keep the KDE indicator.
@@ -343,6 +353,7 @@ Restoring keeps the project, backups, and installed packages, including Nautilus
 python3 -B -m unittest discover -s tests
 node tests/menu.js
 node tests/energy.js
+node tests/meet.js
 ```
 
 The Python tests use temporary files and a temporary database. They cover light and dark mode detection, selection contrast, Bloom integrity, previews, switching indicators, and restoring previous versions. The Node tests check Start menu sizing and centering and test power calculations with simulated data. `./verify.sh` checks both themes, the active variant, adaptive wallpaper, session, panel, battery where applicable, Nautilus, installed files, KWin, and shortcuts. It runs without downloading files. Physical keyboard, touch, and rotation tests are separate.

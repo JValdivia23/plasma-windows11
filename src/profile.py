@@ -14,6 +14,7 @@ import time
 
 import artcraft
 import battery
+import meet
 import store
 import themes
 import touchpad
@@ -150,6 +151,8 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
     if options["guard_splash"]:
         tree(DESKTOP / "systemd", "systemd/user")
     tree(DESKTOP / "close-or-power", "kwin/scripts/" + SCRIPTS[0])
+    if options.get("meet_window"):
+        data.update(meet.user_files(HOME))
     for name in ("kwin/scripts", "plasma/plasmoids", "locale/es/LC_MESSAGES"):
         tree(VENDOR / name, name)
     if "compact_tray" in options:
@@ -247,9 +250,13 @@ def loaded(name):
     return dbus(KWIN, "/Scripting", "isScriptLoaded", name) == "true"
 
 
-def configure_kwin(keys):
+def kwin_scripts(active):
+    return [*SCRIPTS, meet.SCRIPT] if active.get("meet_window") else SCRIPTS
+
+
+def configure_kwin(keys, active):
     from shortcuts import CLOSE, LAYOUTS, ZOOM, RESTORE
-    for script in SCRIPTS:
+    for script in kwin_scripts(active):
         kset("kwinrc", "Plugins", script + "Enabled", "true")
     dbus(KWIN, "/KWin", "reconfigure")
     dbus(KWIN, "/Scripting", "start")
@@ -258,9 +265,40 @@ def configure_kwin(keys):
         keys.refresh()
         if all(action in keys.actions for action in (CLOSE, LAYOUTS, ZOOM, RESTORE)):
             break
-    for script in SCRIPTS:
+    for script in kwin_scripts(active):
         require(loaded(script), f"KWin no cargó {script}")
     keys.apply()
+
+
+def unload_meet():
+    if loaded(meet.SCRIPT):
+        dbus(KWIN, "/Scripting", "unloadScript", meet.SCRIPT)
+
+
+def update_meet(*, changed):
+    # Leave a running standalone script in place when adopting the same build.
+    if changed:
+        unload_meet()
+    elif loaded(meet.SCRIPT) and kget("kwinrc", "Plugins", meet.KEY) == "true":
+        return
+    kset("kwinrc", "Plugins", meet.KEY, "true")
+    dbus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.ReloadConfig")
+    dbus(KWIN, "/KWin", "reconfigure")
+    dbus(KWIN, "/Scripting", "start")
+
+
+def verify_meet():
+    from gi.repository import Gio, GLib
+    require(os.access("/usr/bin/pw-dump", os.X_OK), "Falta pw-dump del paquete pipewire.")
+    # Only KWin can obtain a source. This probes D-Bus activation without a call or a capture.
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        reply = bus.call_sync(meet.BUS, "/Meet", meet.BUS, "Source", None, GLib.VariantType("(s)"),
+                              Gio.DBusCallFlags.NONE, 5000, None)
+    except GLib.Error as error:
+        raise RuntimeError("No responde el servicio de Meet en D-Bus.") from error
+    require(reply.unpack() == ("",), "Respuesta inesperada del servicio de Meet.")
+    print("Google Meet: ventana flotante y foco al compartir una ventana en Chrome")
 
 
 def pin_apps(cfg, *, shelly, launcher, previous):
@@ -298,8 +336,12 @@ def pin_apps(cfg, *, shelly, launcher, previous):
     return pins
 
 
-def task_launchers(shelly):
+def task_launchers(shelly, current=""):
     launchers = ["applications:org.gnome.Nautilus.desktop", "preferred://browser"]
+    for entry in current.split(","):
+        if (re.fullmatch(r"applications:google-chrome-Profile_[0-9]+\.desktop", entry)
+                and entry not in launchers and (SHARE / "applications" / entry.removeprefix("applications:")).is_file()):
+            launchers.append(entry)
     if shelly:
         launchers.append("applications:" + store.APP)
     return launchers
@@ -307,8 +349,11 @@ def task_launchers(shelly):
 
 def configure_panel(cfg, native, pins, wallpaper):
     shelly = store.APP in pins
+    current = ""
+    if cfg.get("keepChromeProfiles"):
+        current = next(w["launchers"] for w in panels()[0]["widgets"] if w["type"] == PLASMA + "icontasks")
     options = {"height": cfg["panelHeight"], "native": native,
-               "shelly": shelly, "launchers": task_launchers(shelly),
+               "shelly": shelly, "launchers": task_launchers(shelly, current),
                "logo": str(SHARE / "plasma-windows11/start.svg"),
                "peekIcon": str(SHARE / "plasma-windows11/show-desktop.svg"),
                "wallpaper": themes.wallpaper_uri(wallpaper)}
@@ -393,7 +438,8 @@ def verify(active):
     require(types[:len(expected)] == expected and types.count(PLASMA + "panelspacer") == 2,
             "Orden de widgets inesperado: " + str(types))
     tasks = widgets[types.index(PLASMA + "icontasks")]
-    require(tasks["launchers"] == ",".join(task_launchers(active.get("shelly"))),
+    current = tasks["launchers"] if cfg.get("keepChromeProfiles") else ""
+    require(tasks["launchers"] == ",".join(task_launchers(active.get("shelly"), current)),
             f"Anclajes inesperados: {tasks['launchers']}")
     pins = [item.removeprefix("applications:") for item in favorites()] if (
         active.get("shelly") or active.get("artcraft_launcher")) else []
@@ -422,7 +468,7 @@ def verify(active):
             "Perfil anterior a los temas globales. Actualízalo con ./install.sh --profile " + active["profile"])
     mode, wallpaper = verify_theme(active, panel["screen"])
     require(all(loaded(script) and kget("kwinrc", "Plugins", script + "Enabled") == "true"
-                for script in SCRIPTS), "Faltan scripts activos o persistentes de KWin.")
+                for script in kwin_scripts(active)), "Faltan scripts activos o persistentes de KWin.")
     if cfg["touch"]:
         require(dbus(KWIN, "/VirtualKeyboard", "org.kde.kwin.VirtualKeyboard.available") == "true",
                 "El teclado virtual no está disponible. Comprueba la configuración de entrada.")
@@ -432,6 +478,8 @@ def verify(active):
         print("Panel táctil: desplazamiento natural")
     for name, raw in payload(active).items():
         require(safe_path(name).read_bytes() == raw, f"Ha cambiado {name}. Revisa el archivo antes de reaplicar.")
+    if active.get("meet_window"):
+        verify_meet()
     if active.get("artcraft_search"):
         artcraft.verify_search()
         print("Búsqueda de ArtCraft: Word → WordCraft · Excel → GridCraft · PowerPoint → DeckCraft")
@@ -473,16 +521,26 @@ def revision(data):
 
 def validate_files(data, previous):
     names = set(data) | CONFIGS
+    managed = set(previous.get("managed", []))
+    if meet.FILES <= data.keys():
+        require(not (Path("/usr/share/dbus-1/services") / Path(meet.SERVICE).name).exists(),
+                "Ya existe un servicio de sistema para Meet.")
+        if not managed.intersection(meet.FILES):
+            if meet.matches_installation(HOME, data, safe_path):
+                managed.update(meet.FILES)
+                print("Meet: se conservará la instalación local idéntica.")
+            else:
+                require(not loaded(meet.SCRIPT), "Ya existe otro script de Meet en KWin.")
     for name in names:
         path = safe_path(name)
-        if name in data and name not in previous.get("managed", []):
+        if name in data and name not in managed:
             require(not path.exists(), f"Ya existe una personalización ajena: {path}")
     for dest in ("kwin/scripts", "plasma/plasmoids", "plasma/look-and-feel", "wallpapers"):
         prefix = ".local/share/" + dest + "/"
         for item in {name[len(prefix):].split("/")[0] for name in data if name.startswith(prefix)}:
             require(not (Path("/usr/share") / dest / item).exists(),
                     f"Ya se instaló otro paquete de sistema: {item}")
-            if not any(name.startswith(prefix + item + "/") for name in previous.get("managed", [])):
+            if not any(name.startswith(prefix + item + "/") for name in managed):
                 require(not (SHARE / dest / item).exists(), f"Ya existe otro paquete de usuario: {item}")
     return names
 
@@ -713,6 +771,9 @@ def install(args):
                "bloom": wallpaper == "bloom" or previous.get("bloom", False),
                **splash_settings(previous)}
     packages = ("nautilus", "gvfs-smb", "sushi") + (xremap.PACKAGES if remap else ())
+    if cfg.get("meetWindow"):
+        options["meet_window"] = True
+        packages += ("pipewire",)
     missing = [pkg for pkg in packages if
                subprocess.run(["pacman", "-Qq", pkg], capture_output=True).returncode != 0]
     if remap and not shutil.which("setfacl"):
@@ -737,6 +798,8 @@ def install(args):
         print(f"Descarga oficial · {item.filename} · {item.size / 1e6:.1f} MB · verificación SHA-256")
     if options["battery"]:
         print("Batería:", options["battery"])
+    if options.get("meet_window"):
+        print("Google Meet: ventana flotante y foco en la ventana compartida con Chrome")
     describe_tray(previous, options["compact_tray"])
     if missing:
         print("Paquetes necesarios:", ", ".join(missing))
@@ -764,6 +827,10 @@ def install(args):
         changes.update({name: None for name in xremap.FILES.intersection(previous["managed"])})
     if not options["artcraft_search"]:
         changes.update({name: None for name in artcraft.SEARCH_FILES.intersection(previous.get("managed", []))})
+    remove_meet = previous.get("meet_window") and not options.get("meet_window")
+    if remove_meet:
+        changes.update({name: None for name in meet.FILES.intersection(previous["managed"])})
+    add_meet = options.get("meet_window") and not previous.get("meet_window")
     names = validate_files(data, previous) | changes.keys()
     input_file = safe_path(touchpad.FILE)
     groups = touchpad.pending(input_file)
@@ -790,7 +857,7 @@ def install(args):
     updates = {}
     partial = (not args.reapply and previous.get("complete") and changes.keys() <= xremap.FILES and not groups
                and all(previous.get(k) == v for k, v in options.items()
-                       if k not in ("revision", "artcraft_search", "artcraft_apps", "compact_tray",
+                       if k not in ("revision", "artcraft_search", "artcraft_apps", "compact_tray", "meet_window",
                                     "file_preview", "office_preview", "xremap", "xremap_enabled", "klipper")))
     if partial:
         updates.update(changes)
@@ -798,7 +865,7 @@ def install(args):
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
                 updates[name] = raw
-        if (not owner and (updates or migrate_pin) and all(tray.owns(n) for n in updates)
+        if (not owner and not add_meet and (updates or migrate_pin) and all(tray.owns(n) for n in updates)
                 and previous.get("artcraft_search") == options["artcraft_search"]):
             apply_tray(dict(previous, file_preview=True, office_preview=True, artcraft_apps=apps,
                             xremap_enabled=enabled),
@@ -806,24 +873,27 @@ def install(args):
             return
         # A change to installer defaults also changes the revision. If the installed
         # files and desktop still verify, keep the user's layout and restore point.
-        if (not updates and not owner and data.keys() <= set(previous["managed"])
+        if (not updates and not owner and not add_meet and data.keys() <= set(previous["managed"])
                 and all(previous.get(k) == options[k] for k in ("compact_tray", "artcraft_search", "xremap"))):
             active = dict(previous, **options)
             verify(active)
             save_json(ACTIVE, active)
             print("Perfil verificado. Se conserva la configuración del escritorio.")
             return
-    if (partial and (updates or owner)
-            and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {OFFICE_PREVIEW} | xremap.FILES
+    if (partial and (updates or owner or add_meet)
+            and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {OFFICE_PREVIEW} | xremap.FILES | meet.FILES
             and previous.get("compact_tray") == options["compact_tray"]):
         changed = updates.keys() | ({battery.LAYOUT} if migrate_pin else set())
+        if add_meet:
+            # Include the pre-existing standalone files in the rollback point even if no bytes change.
+            changed.update(meet.FILES | {meet.KWINRC})
         if owner or old_remap != remap or xremap.legacy(previous):
             changed.update(xremap.SHORTCUT_FILES)
         if xremap.legacy(previous) and remap:
             changed.update(xremap.FILES)
         snapshot = capture(changed)
         active = dict(previous, **options, latest=snapshot, complete=False,
-                      managed=sorted((set(previous["managed"]) | updates.keys()) - changes.keys()))
+                      managed=sorted((set(previous["managed"]) | data.keys()) - changes.keys()))
         active.pop("word_preview", None)
         started = stage_install(previous, active, keys)
         for name, raw in updates.items():
@@ -835,6 +905,8 @@ def install(args):
                 write(safe_path(name), raw, 0o644)
         if not started and updates.keys() & xremap.FILES:
             xremap.configure(old_remap, remap)
+        if add_meet or updates.keys() & meet.FILES:
+            update_meet(changed=bool(updates.keys() & meet.FILES))
         if migrate_pin:
             switch_tray(previous, active, updating=False)
         if OFFICE_PREVIEW in updates:
@@ -865,13 +937,19 @@ def install(args):
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("xb") as target:
                 target.write(raw)
-    battery_updated = tray_updated = False
+    battery_updated = tray_updated = meet_updated = False
     for name, raw in data.items():
         path = safe_path(name)
         if not path.exists() or path.read_bytes() != raw:
             write(path, raw, 0o644)
             battery_updated |= battery.owns(name)
             tray_updated |= tray.owns(name)
+            meet_updated |= name in meet.FILES
+    if remove_meet or meet_updated:
+        unload_meet()
+    if remove_meet:
+        kset("kwinrc", "Plugins", meet.KEY, "--delete")
+        meet.remove_empty_dirs(HOME)
     print("Configurando archivos y apariencia…", flush=True)
     if options["guard_splash"]:
         run("systemctl", "--user", "daemon-reload")
@@ -879,7 +957,7 @@ def install(args):
     refresh_apps()
     appearance(mode)
     print("Configurando KWin y atajos…", flush=True)
-    configure_kwin(keys)
+    configure_kwin(keys, active)
     if old_remap and not started:
         xremap.configure(old_remap, remap)
     touchpad.configure(input_file, groups)

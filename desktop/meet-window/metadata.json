@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "meet-window",
+    "Name": "Ventana flotante de Meet",
+    "Description": "Al presentar una ventana, la activa y mantiene la llamada visible.",
+    "Version": "1.0",
+    "License": "GPL-3.0-or-later",
+    "EnabledByDefault": false
+  },
+  "KPackageStructure": "KWin/Script",
+  "X-Plasma-API": "javascript",
+  "X-Plasma-MainScript": "code/main.js"
+}

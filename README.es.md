@@ -39,7 +39,7 @@ Usa tu sesión gráfica de **Plasma 6.8.x en Wayland**. Necesitas un único pane
 |---|---|---:|---|
 | `base` | PC o portátil | 46 px | Simulación |
 | `surface-go3` | Microsoft Surface Go 3 con teclado virtual | 48 px | Probado en CachyOS con Plasma 6.8.4 |
-| `huawei-d14` | Huawei MateBook D14 | 44 px | Probado en CachyOS con Plasma 6.8.4 |
+| `huawei-d14` | Huawei MateBook D14 con [ventana flotante de Meet](docs/guia.md#google-meet-en-la-matebook) | 44 px | Probado en CachyOS con Plasma 6.8.4 |
 
 **1. Clona el proyecto y simula la instalación.** Sustituye `base` por tu perfil en ambos pasos. Ejecuta los scripts como usuario, sin `sudo`.
 

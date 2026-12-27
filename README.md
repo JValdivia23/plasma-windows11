@@ -39,7 +39,7 @@ Use your **Plasma 6.8.x Wayland** session. You need a single panel with Kickoff,
 |---|---|---:|---|
 | `base` | Desktop or laptop | 46 px | Simulation |
 | `surface-go3` | Microsoft Surface Go 3 with on-screen keyboard | 48 px | Tested on CachyOS with Plasma 6.8.4 |
-| `huawei-d14` | Huawei MateBook D14 | 44 px | Tested on CachyOS with Plasma 6.8.4 |
+| `huawei-d14` | Huawei MateBook D14 with a [floating Meet window](docs/guide.md#google-meet-on-the-matebook) | 44 px | Tested on CachyOS with Plasma 6.8.4 |
 
 **1. Clone the project and preview the installation.** Replace `base` with your profile in both steps. Run the scripts as your regular user, without `sudo`.
 
