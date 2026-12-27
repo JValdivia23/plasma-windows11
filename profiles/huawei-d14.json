@@ -2,5 +2,6 @@
   "panelHeight": 44,
   "touch": false,
   "meetWindow": true,
+  "fileDialogs": true,
   "keepChromeProfiles": true
 }

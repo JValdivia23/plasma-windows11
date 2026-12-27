@@ -39,7 +39,7 @@ Usa tu sesión gráfica de **Plasma 6.8.x en Wayland**. Necesitas un único pane
 |---|---|---:|---|
 | `base` | PC o portátil | 46 px | Simulación |
 | `surface-go3` | Microsoft Surface Go 3 con teclado virtual | 48 px | Probado en CachyOS con Plasma 6.8.4 |
-| `huawei-d14` | Huawei MateBook D14 con [ventana flotante de Meet](docs/guia.md#google-meet-en-la-matebook) | 44 px | Probado en CachyOS con Plasma 6.8.4 |
+| `huawei-d14` | Huawei MateBook D14 con [ventana flotante de Meet](docs/guia.md#google-meet-en-la-matebook) y [recuperación del selector de archivos](docs/guia.md#selector-de-archivos) | 44 px | Probado en CachyOS con Plasma 6.8.4 |
 
 **1. Clona el proyecto y simula la instalación.** Sustituye `base` por tu perfil en ambos pasos. Ejecuta los scripts como usuario, sin `sudo`.
 
@@ -72,6 +72,10 @@ El perfil conserva el idioma, el teclado y la escala de pantalla. Activa el desp
 
 `./icons.sh` añade iconos de Word, Excel y PowerPoint y da color a los lugares de la barra lateral de Nautilus. Si tienes Windows 11, puedes importar los iconos de tu instalación para usarlos en ese equipo. [Requisitos, importación y retirada](docs/guia.md#iconos-de-archivos).
 
+### Recuperar ventanas de Abrir y Guardar
+
+El perfil `huawei-d14` vuelve a mostrar el selector de archivos de KDE o la confirmación de sobrescritura pendiente al regresar a la aplicación. En otros equipos puedes activar esta función con `./dialogs.sh`. [Alcance, privacidad y retirada](docs/guia.md#selector-de-archivos).
+
 ### Micrófono opcional para videollamadas
 
 En la MateBook D14 con PipeWire y WirePlumber, `./audio.sh` añade **Voz clara (RNNoise)** con reducción de ruido, ganancia y limitador de picos. Se activa al elegirlo en la aplicación de llamadas. El micrófono original y la salida siguen disponibles. Se instala por separado, sin reaplicar el perfil. [Paquetes, prueba y retirada](docs/guia.md#micrófono-para-videollamadas).
@@ -97,7 +101,7 @@ Con una aplicación activa, `Alt+F4` cierra su ventana. [Ver todos los atajos](d
 
 ## Volver atrás
 
-Los módulos opcionales se retiran por separado: `./icons.sh --stock` para los iconos de Archivos y `./audio.sh --stock` para el micrófono.
+Los módulos opcionales se retiran por separado: `./icons.sh --stock` para los iconos de Archivos y `./audio.sh --stock` para el micrófono. Usa `./dialogs.sh --stock` solo si instalaste el selector de archivos por separado y el perfil no lo gestiona.
 
 Para recuperar solo la bandeja o el indicador de batería de KDE, usa `./tray.sh --stock` o `./battery.sh --stock` en la sesión abierta. Ejecuta el mismo comando sin `--stock` para volver a activar la variante del perfil.
 

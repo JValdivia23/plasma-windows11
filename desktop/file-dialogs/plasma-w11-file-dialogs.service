@@ -1,0 +1,17 @@
+[Unit]
+Description=Plasma W11: return to the waiting KDE file chooser
+PartOf=graphical-session.target
+After=plasma-kwin_wayland.service
+ConditionEnvironment=XDG_SESSION_TYPE=wayland
+
+[Service]
+Type=dbus
+BusName=org.plasmaw11.FileDialogs
+ExecStart=/usr/bin/python3 -IB %h/.local/share/plasma-windows11/file-dialogs/focus.py
+ExecStop=-/usr/bin/qdbus6 org.kde.KWin /Scripting unloadScript plasma-w11-file-dialogs
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+Restart=on-failure
+RestartSec=3

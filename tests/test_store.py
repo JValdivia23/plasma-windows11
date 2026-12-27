@@ -17,6 +17,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import artcraft
 import backups
+import dialogs
 import meet
 import profile
 import store
@@ -132,6 +133,29 @@ class StoreTests(unittest.TestCase):
                 profile.validate_files({store.LAUNCHER: b"new"}, {})
             self.assertNotIn(store.LAUNCHER, profile.store_changes(False, {}))
 
+    def dialog_command(self, *cmd):
+        unit = self.home / dialogs.UNIT
+        if cmd == ("qdbus6", "org.kde.KWin", "/Scripting", "isScriptLoaded", dialogs.SCRIPT):
+            return "true" if self.dialog_running else "false"
+        self.assertEqual(cmd[:2], ("systemctl", "--user"))
+        action, *args = cmd[2:]
+        if action == "show":
+            if args[-1] == dialogs.SERVICE:
+                state = "active" if self.dialog_running else "inactive"
+                return f"FragmentPath={unit if unit.exists() else ''}\nDropInPaths=\nActiveState={state}"
+            self.assertEqual(args[-1], dialogs.TARGET)
+            if args[1] == "ActiveState":
+                return "active"
+            self.assertEqual(args[1], "Wants")
+            return dialogs.SERVICE if (self.home / dialogs.WANTS).is_file() else ""
+        self.dialog_actions.append(action)
+        if action != "daemon-reload":
+            self.assertIn(action, ("start", "stop"))
+            self.assertEqual(args, [dialogs.SERVICE])
+            self.assertTrue(unit.is_file())
+            self.dialog_running = action == "start"
+        return ""
+
     def simulated_session(self):
         state = self.home / ".local/state/plasma-windows11"
         active = state / "active.json"
@@ -145,6 +169,10 @@ class StoreTests(unittest.TestCase):
         self.enterContext(patch.multiple(backups, HOME=self.home, STATE=state, ACTIVE=active, DATABASE=database))
         self.enterContext(patch.multiple(profile, HOME=self.home, APPS=self.apps, SHARE=self.home / ".local/share",
                                          FILE_MANAGER_SERVICE=service, STATE=state, ACTIVE=active))
+        self.dialog_running = False
+        self.dialog_actions = []
+        self.enterContext(patch.multiple(dialogs, STATE=state, ACTIVE=active))
+        self.enterContext(patch.object(dialogs, "run", side_effect=self.dialog_command))
         self.enterContext(patch.object(store, "UI", ui))
         self.keys = self.enterContext(patch("shortcuts.Shortcuts")).return_value
         self.keys.klipper_owner.return_value = None
@@ -211,23 +239,32 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(panel.call_args.args[-1], "bloom")
         self.assertEqual(network.call_count, 2)
 
-    def test_huawei_meet_install_profile_switch_and_uninstall(self):
+    def test_huawei_services_install_profile_switch_and_uninstall(self):
         args, active, ui, proc, panel = self.simulated_session()
         ui.touch(mode=0o755)
         args.profile = "huawei-d14"
         profile.install(args)
         proc.assert_any_call(["pacman", "-Qq", "pipewire"], capture_output=True)
+        proc.assert_any_call(["pacman", "-Qq", "xdg-desktop-portal-kde"], capture_output=True)
+        self.assertFalse(dialogs.installed())
+        self.assertFalse(self.dialog_actions)
         self.assertFalse(any((self.home / n).exists() for n in meet.FILES))
         args.dry_run = False
         profile.install(args)
         first = backups.read_json(active)
         self.assertTrue(first["meet_window"])
+        self.assertTrue(first["file_dialogs"])
+        self.assertTrue(dialogs.FILES <= set(first["managed"]))
+        self.assertEqual(dialogs.installed(), dialogs.files())
+        self.assertEqual(first["dialog_hashes"], dialogs.hashes(dialogs.files()))
+        self.assertNotIn(dialogs.SCRIPT, profile.kwin_scripts(first))  # systemd loads it
         self.assertIn(meet.SCRIPT, profile.kwin_scripts(first))
         self.assertTrue(meet.FILES <= set(first["managed"]))
         for name, raw in meet.user_files(self.home).items():
             self.assertEqual((self.home / name).read_bytes(), raw)
         profile.install(args)
         self.assertEqual(backups.read_json(active), first)
+        self.assertEqual(self.dialog_actions, ["daemon-reload", "start"])
         panel.assert_called_once()
         args.profile = "base"
         with patch("profile.kset") as kset:
@@ -236,12 +273,126 @@ class StoreTests(unittest.TestCase):
         self.assertFalse((self.home / meet.PACKAGE).exists())
         self.assertFalse((self.home / meet.SERVICE).exists())
         self.assertNotIn(meet.SCRIPT, profile.kwin_scripts(backups.read_json(active)))
+        self.assertFalse(dialogs.installed())
+        self.assertEqual(self.dialog_actions[-2:], ["stop", "daemon-reload"])
+        self.assertFalse(backups.read_json(active).get("file_dialogs"))
         args.profile = "huawei-d14"
         profile.install(args)
         proc.return_value.returncode = 1
         backups.restore(True, False)
         self.assertFalse(any((self.home / n).exists() for n in meet.FILES))
+        self.assertFalse(dialogs.installed())
         self.assertFalse(active.exists())
+
+    def test_dialogs_adopt_running_standalone_and_preserve_local_restart_menu(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.profile, args.dry_run = "huawei-d14", False
+        with patch("profile.settings", return_value=dict(profile.settings(args.profile),
+                                                         fileDialogs=False, meetWindow=False)):
+            profile.install(args)
+        old = backups.read_json(active)
+        local = self.home / profile.SHUTDOWN_MENU
+        local.write_bytes(local.read_bytes().replace(b"sessionManager.requestReboot();",
+                                                     b'restartDialog.connectSource("local");'))
+        data = {**meet.user_files(self.home), **dialogs.files()}
+        for name, raw in data.items():
+            backups.write(self.home / name, raw)
+        data[profile.SHUTDOWN_MENU] = local.read_bytes()
+        before = {n: (self.home / n).stat().st_ino for n in data}
+        profile.loaded.side_effect = lambda name: name == meet.SCRIPT
+        self.dialog_running = True
+        with patch("profile.kget", return_value="true"):
+            profile.install(args)
+            first = backups.read_json(active)
+            profile.install(args)
+        self.assertEqual(first, backups.read_json(active))
+        self.assertTrue(first["file_dialogs"])
+        self.assertTrue(first["meet_window"])
+        self.assertEqual(profile.payload(first)[profile.SHUTDOWN_MENU], local.read_bytes())
+        self.assertEqual(before, {n: (self.home / n).stat().st_ino for n in data})
+        panel.assert_called_once()
+        self.assertFalse(self.dialog_actions)
+        self.assertEqual(set(backups.restore_plan(False)[1]), dialogs.FILES | meet.FILES | {meet.KWINRC})
+        proc.return_value.returncode = 1
+        backups.restore(False, False)
+        self.assertEqual(backups.read_json(active), old)
+        for name, raw in data.items():
+            self.assertEqual((self.home / name).read_bytes(), raw)
+
+    def test_dialogs_partial_install_upgrade_and_restore_preserve_favorites(self):
+        args, active, ui, proc, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.profile, args.dry_run = "huawei-d14", False
+        with patch("profile.settings", return_value=dict(profile.settings(args.profile), fileDialogs=False)):
+            profile.install(args)
+        old = backups.read_json(active)
+        profile.install(args)
+        self.assertEqual(set(backups.restore_plan(False)[1]), dialogs.FILES)
+        self.assertEqual(dialogs.installed(), dialogs.files())
+        with closing(sqlite3.connect(backups.DATABASE)) as db, db:
+            db.execute("INSERT INTO ResourceLink VALUES (':global',?,?)", (backups.AGENT, "added"))
+        upgrade = dialogs.files()
+        upgrade[dialogs.JS] += b"\n// newer build"
+        with patch.object(dialogs, "files", return_value=upgrade):
+            profile.install(args)
+            self.assertEqual(dialogs.installed(), upgrade)
+            self.assertEqual(self.dialog_actions[-3:], ["stop", "daemon-reload", "start"])
+        panel.assert_called_once()
+        proc.return_value.returncode = 1
+        with patch("backups.shutil.which", side_effect=lambda cmd: cmd if cmd == "systemctl" else None):
+            backups.restore(False, False)
+            proc.assert_any_call(["systemctl", "--user", "daemon-reload"])
+            self.assertEqual(dialogs.installed(), dialogs.files())
+            backups.restore(False, False)
+        self.assertFalse(dialogs.installed())
+        self.assertIn("added", backups.favorites())
+        self.assertEqual(backups.read_json(active), old)
+
+    def test_dialogs_refuse_partial_foreign_or_modified_installs(self):
+        args, active, ui, _, panel = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.profile, args.dry_run = "huawei-d14", False
+        path = self.home / dialogs.JS
+        backups.write(path, dialogs.files()[dialogs.JS])
+        with self.assertRaisesRegex(RuntimeError, "personalización ajena"):
+            profile.install(args)
+        path.unlink()
+        with patch.object(dialogs, "loaded", return_value=True), self.assertRaisesRegex(RuntimeError, "KWin"):
+            profile.install(args)
+        self.assertFalse(active.exists())
+        panel.assert_not_called()
+        profile.install(args)
+        path.write_bytes(b"local edits")
+        for args.profile in ("huawei-d14", "base"):
+            with self.assertRaisesRegex(RuntimeError, "personalización local"):
+                profile.install(args)
+        self.assertEqual(path.read_bytes(), b"local edits")
+        self.assertEqual(self.dialog_actions, ["daemon-reload", "start"])
+        panel.assert_called_once()
+
+    def test_dialogs_standalone_is_optional_elsewhere_and_rolls_back_on_failure(self):
+        args, _, ui, _, _ = self.simulated_session()
+        ui.touch(mode=0o755)
+        args.dry_run = False
+        for args.profile in ("base", "surface-go3"):
+            profile.install(args)
+            self.assertFalse(dialogs.installed())
+            self.assertFalse(self.dialog_actions)
+        standalone = Namespace(dry_run=False, check=False, stock=False)
+        with patch.object(dialogs, "verify", side_effect=RuntimeError("failed")), self.assertRaises(RuntimeError):
+            dialogs.configure(standalone)
+        self.assertFalse(self.dialog_running)
+        self.assertFalse(dialogs.installed())
+        dialogs.configure(standalone)
+        self.dialog_actions.clear()
+        args.profile = "base"
+        profile.install(args)
+        self.assertFalse(self.dialog_actions)
+        self.assertEqual(dialogs.installed(), dialogs.files())
+        standalone.stock = True
+        dialogs.configure(standalone)
+        self.assertFalse(dialogs.installed())
 
     def test_huawei_adopts_only_identical_standalone_build_without_restarting_it(self):
         args, active, ui, proc, panel = self.simulated_session()

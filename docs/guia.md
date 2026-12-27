@@ -302,6 +302,20 @@ Los PNG se guardan en `~/.local/share/plasma-w11-icons/`. La extensión `~/.loca
 
 Termina las transferencias antes de cerrar Archivos con `nautilus -q`. Vuelve a abrirlo con `Win+E`. Comprueba la barra lateral y ambas vistas después de actualizar Nautilus: la barra depende de los controles internos de la versión 51. `python3 -B tests/icons_gtk.py` prueba la búsqueda de iconos y filas simuladas en GTK 4.
 
+## Selector de archivos
+
+Si «Guardar como» queda oculto tras el documento, la aplicación puede parecer bloqueada. Al volver a esa aplicación, este módulo trae al frente el selector pendiente o su confirmación de sobrescritura. Puedes seguir usando otras aplicaciones. Tú decides si guardas, sobrescribes o cancelas.
+
+**MateBook D14.** `./install.sh --profile huawei-d14 --install-deps` activa `fileDialogs` e incluye `xdg-desktop-portal` y `xdg-desktop-portal-kde`. `./verify.sh` comprueba los archivos, el servicio de usuario, el inicio automático y el script de KWin sin abrir documentos.
+
+Si los cuatro archivos de una instalación manual coinciden, el perfil guarda una copia y conserva el servicio activo. Una instalación parcial o modificada requiere revisión. Cambiar de perfil retira la integración gestionada. [Restaurar](#volver-atras) una actualización exclusiva del selector recupera el estado anterior de los archivos y conserva los favoritos. Si ya existía una instalación manual, volverá a estar disponible al iniciar sesión.
+
+**Otros perfiles.** Para instalarlo por separado, ejecuta `./dialogs.sh` en Plasma Wayland sin sudo. Requiere ambos paquetes del portal, `python-gobject`, `qdbus6` y systemd de usuario. `./dialogs.sh --dry-run` muestra la operación, `./dialogs.sh --check` comprueba el módulo y `./dialogs.sh --stock` retira una instalación independiente.
+
+El servicio de usuario `plasma-w11-file-dialogs.service` carga un script en KWin. D-Bus filtra las llamadas del portal a `OpenFile`, `SaveFile` y `SaveFiles`. El servicio consulta el identificador de la solicitud y los procesos implicados. Descarta el identificador en cinco segundos como máximo y no registra nombres de archivos, títulos ni selecciones.
+
+La regla funciona por solicitud, sin una lista de aplicaciones. Solo actúa si el selector de KDE carece de ventana principal y se puede identificar una única aplicación y ventana solicitante. Los selectores propios de las aplicaciones y los casos ambiguos conservan su comportamiento habitual. En esos casos, `Alt+Tab` permite buscar la ventana pendiente.
+
 ## Micrófono para videollamadas
 
 En la MateBook D14 con CachyOS, abre Konsole en la cuenta que usará las llamadas. Este módulo es independiente de los tres perfiles. Requiere Python, systemd de usuario, las rutas XDG habituales y una sesión con `pipewire`, `pipewire-audio` y `wireplumber` funcionando. Mantén `pipewire-pulse` si ya lo usan tus aplicaciones. Con los repositorios de Arch al día, instala solo los dos complementos LADSPA:

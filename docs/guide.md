@@ -302,6 +302,20 @@ PNGs stay in `~/.local/share/plasma-w11-icons/`. The extension `~/.local/share/n
 
 Finish transfers before quitting Files with `nautilus -q`. Reopen it with `Win+E`. Check the sidebar and both views after Nautilus upgrades: the sidebar uses internal widgets from version 51. `python3 -B tests/icons_gtk.py` tests icon lookup and simulated rows with GTK 4.
 
+## File chooser
+
+A Save As dialog hidden behind a document can make the application appear frozen. This module brings the pending file chooser or its overwrite confirmation to the front when you return to the application. You can switch to other applications as usual. You decide whether to save, overwrite, or cancel.
+
+**MateBook D14.** `./install.sh --profile huawei-d14 --install-deps` enables `fileDialogs` and includes `xdg-desktop-portal` and `xdg-desktop-portal-kde`. `./verify.sh` checks the files, user service, automatic startup, and KWin script without opening documents.
+
+If all four files of a standalone installation match, the profile takes a snapshot and leaves the running service in place. A partial or modified installation requires review. Switching profiles removes the managed integration. [Restoring](#restore-your-desktop) a file chooser update recovers the previous files and preserves favorites when only the chooser changed. A previous standalone installation will be available again at login.
+
+**Other profiles.** For a standalone installation, run `./dialogs.sh` in Plasma Wayland without sudo. It requires both portal packages, `python-gobject`, `qdbus6`, and user systemd. Use `./dialogs.sh --dry-run` to preview the operation, `./dialogs.sh --check` to check the module, and `./dialogs.sh --stock` to remove a standalone installation.
+
+The `plasma-w11-file-dialogs.service` user service loads a KWin script. D-Bus filters portal calls to `OpenFile`, `SaveFile`, and `SaveFiles`. The service checks the request identifier and process IDs. It expires the identifier after five seconds and never logs filenames, titles, or selections.
+
+The rule works across applications. It acts only on an unparented KDE portal chooser with a single identifiable requesting window. Application-specific dialogs and ambiguous requests keep their usual behavior. In those cases, use `Alt+Tab` to find the waiting dialog.
+
 ## Microphone for video calls
 
 On a MateBook D14 running CachyOS, open Konsole in the account used for calls. This module is independent of all three desktop profiles. It requires Python, user systemd, standard XDG paths, and a working session with `pipewire`, `pipewire-audio`, and `wireplumber`. Keep `pipewire-pulse` if your apps use it. With up-to-date Arch repositories, install just the two LADSPA plugins:

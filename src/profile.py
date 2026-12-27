@@ -14,13 +14,14 @@ import time
 
 import artcraft
 import battery
+import dialogs
 import meet
 import store
 import themes
 import touchpad
 import tray
 import xremap
-from backups import (ACTIVE, AGENT, CONFIGS, HOME, OFFICE_PREVIEW, SEARCH_UI, STATE, capture, favorites,
+from backups import (ACTIVE, AGENT, CONFIGS, HOME, OFFICE_PREVIEW, SEARCH_UI, START_UI, STATE, capture, favorites,
                      read_json, restore, safe_path, save_json, write)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +35,7 @@ PLASMA = "org.kde.plasma."
 MODERN = "org.kde.windowsmodern."
 KWIN = "org.kde.KWin"
 SCRIPTS = ["plasma-w11-close-or-power", MODERN + "snapkeys", MODERN + "snaplayouts"]
+SHUTDOWN_MENU = START_UI + "/components/ShutdownMenu.qml"
 KEYWORDS = {
     "org.gnome.Nautilus": "File Explorer;Explorer;Explorador de archivos;Explorador;Archivos;Carpetas;This PC;Este equipo;",
     "systemsettings": "Settings;Configuración;Configuracion;Ajustes;Panel de control;Control Panel;",
@@ -153,8 +155,15 @@ def payload(options, *, download=False, dry_run=False, bloom_dir=None):
     tree(DESKTOP / "close-or-power", "kwin/scripts/" + SCRIPTS[0])
     if options.get("meet_window"):
         data.update(meet.user_files(HOME))
+    if options.get("file_dialogs"):
+        data.update(dialogs.files())
     for name in ("kwin/scripts", "plasma/plasmoids", "locale/es/LC_MESSAGES"):
         tree(VENDOR / name, name)
+    if options.get("local_shutdown_menu"):
+        menu = safe_path(SHUTDOWN_MENU).read_bytes()
+        require(menu == data[SHUTDOWN_MENU] or hashlib.sha256(menu).hexdigest() == options["local_shutdown_menu"],
+                "Ha cambiado la confirmación de reinicio local. Revisa " + SHUTDOWN_MENU)
+        data[SHUTDOWN_MENU] = menu
     if "compact_tray" in options:
         tree(DESKTOP / "tray", tray.FOLDER)
         add(tray.CATALOG, DESKTOP / "tray-es.mo")
@@ -480,6 +489,8 @@ def verify(active):
         require(safe_path(name).read_bytes() == raw, f"Ha cambiado {name}. Revisa el archivo antes de reaplicar.")
     if active.get("meet_window"):
         verify_meet()
+    if active.get("file_dialogs"):
+        dialogs.verify()
     if active.get("artcraft_search"):
         artcraft.verify_search()
         print("Búsqueda de ArtCraft: Word → WordCraft · Excel → GridCraft · PowerPoint → DeckCraft")
@@ -522,6 +533,10 @@ def revision(data):
 def validate_files(data, previous):
     names = set(data) | CONFIGS
     managed = set(previous.get("managed", []))
+    if dialogs.FILES <= data.keys() and not managed.intersection(dialogs.FILES):
+        if dialogs.installed() == {n: data[n] for n in dialogs.FILES}:
+            managed.update(dialogs.FILES)
+            print("Selector de archivos: se conservará la instalación local idéntica.")
     if meet.FILES <= data.keys():
         require(not (Path("/usr/share/dbus-1/services") / Path(meet.SERVICE).name).exists(),
                 "Ya existe un servicio de sistema para Meet.")
@@ -774,6 +789,18 @@ def install(args):
     if cfg.get("meetWindow"):
         options["meet_window"] = True
         packages += ("pipewire",)
+    if cfg.get("fileDialogs"):
+        options["file_dialogs"] = True
+        packages += ("xdg-desktop-portal", "xdg-desktop-portal-kde")
+        # A D14 upgraded from the standalone build can also have a local
+        # restart confirmation. Pin its digest locally on that first migration.
+        if previous.get("local_shutdown_menu"):
+            options["local_shutdown_menu"] = previous["local_shutdown_menu"]
+        elif (previous.get("profile") == args.profile and not previous.get("file_dialogs")
+              and SHUTDOWN_MENU in previous.get("managed", [])):
+            path = safe_path(SHUTDOWN_MENU)
+            if path.is_file() and b"restartDialog.connectSource(" in (menu := path.read_bytes()):
+                options["local_shutdown_menu"] = hashlib.sha256(menu).hexdigest()
     missing = [pkg for pkg in packages if
                subprocess.run(["pacman", "-Qq", pkg], capture_output=True).returncode != 0]
     if remap and not shutil.which("setfacl"):
@@ -800,6 +827,10 @@ def install(args):
         print("Batería:", options["battery"])
     if options.get("meet_window"):
         print("Google Meet: ventana flotante y foco en la ventana compartida con Chrome")
+    if options.get("file_dialogs"):
+        print("Selector de archivos: recuperar las ventanas de Abrir y Guardar del portal de KDE")
+    if options.get("local_shutdown_menu"):
+        print("Inicio: se conserva la confirmación de reinicio local.")
     describe_tray(previous, options["compact_tray"])
     if missing:
         print("Paquetes necesarios:", ", ".join(missing))
@@ -832,6 +863,13 @@ def install(args):
         changes.update({name: None for name in meet.FILES.intersection(previous["managed"])})
     add_meet = options.get("meet_window") and not previous.get("meet_window")
     names = validate_files(data, previous) | changes.keys()
+    dialog_plan = None
+    if options.get("file_dialogs") or previous.get("file_dialogs"):
+        if options.get("file_dialogs"):
+            options["dialog_hashes"] = dialogs.hashes(data)
+        dialog_plan = dialogs.plan(bool(options.get("file_dialogs")), previous.get("dialog_hashes"))
+        names.update(dialogs.FILES)
+    update_dialogs = dialog_plan is not None and (not dialog_plan.ready or not previous.get("file_dialogs"))
     input_file = safe_path(touchpad.FILE)
     groups = touchpad.pending(input_file)
     print("Panel táctil: desplazamiento natural ·", "se activará" if groups else "ya activo")
@@ -839,8 +877,8 @@ def install(args):
     print(f"{len(data)} archivos de usuario · copia en {STATE}/snapshots")
     if args.dry_run:
         return
-    unchanged = (all(previous.get(k) == v for k, v in options.items()) and previous.get("complete")
-                 and not args.reapply)
+    unchanged = (not args.reapply and previous.get("complete") and not update_dialogs
+                 and all(previous.get(k) == v for k, v in options.items()))
     # Older compact installations inherited Plasma's "Keep Open" preference,
     # even when there are no new plasmoid files to deploy.
     migrate_pin = previous.get("compact_tray") and previous.get("stock_tray_pin") is None
@@ -855,9 +893,12 @@ def install(args):
         return
     # Update individual features without reapplying the panel or favorites.
     updates = {}
+    pending_services = owner or add_meet or update_dialogs
     partial = (not args.reapply and previous.get("complete") and changes.keys() <= xremap.FILES and not groups
+               and not (previous.get("file_dialogs") and not options.get("file_dialogs"))
                and all(previous.get(k) == v for k, v in options.items()
                        if k not in ("revision", "artcraft_search", "artcraft_apps", "compact_tray", "meet_window",
+                                    "file_dialogs", "dialog_hashes", "local_shutdown_menu",
                                     "file_preview", "office_preview", "xremap", "xremap_enabled", "klipper")))
     if partial:
         updates.update(changes)
@@ -865,7 +906,7 @@ def install(args):
             path = safe_path(name)
             if not path.is_file() or path.read_bytes() != raw:
                 updates[name] = raw
-        if (not owner and not add_meet and (updates or migrate_pin) and all(tray.owns(n) for n in updates)
+        if (not pending_services and (updates or migrate_pin) and all(tray.owns(n) for n in updates)
                 and previous.get("artcraft_search") == options["artcraft_search"]):
             apply_tray(dict(previous, file_preview=True, office_preview=True, artcraft_apps=apps,
                             xremap_enabled=enabled),
@@ -873,20 +914,23 @@ def install(args):
             return
         # A change to installer defaults also changes the revision. If the installed
         # files and desktop still verify, keep the user's layout and restore point.
-        if (not updates and not owner and not add_meet and data.keys() <= set(previous["managed"])
+        if (not updates and not pending_services and data.keys() <= set(previous["managed"])
                 and all(previous.get(k) == options[k] for k in ("compact_tray", "artcraft_search", "xremap"))):
             active = dict(previous, **options)
             verify(active)
             save_json(ACTIVE, active)
             print("Perfil verificado. Se conserva la configuración del escritorio.")
             return
-    if (partial and (updates or owner or add_meet)
-            and updates.keys() <= artcraft.SEARCH_FILES | SEARCH_UI | {OFFICE_PREVIEW} | xremap.FILES | meet.FILES
+    if (partial and (updates or pending_services)
+            and updates.keys() <= (artcraft.SEARCH_FILES | SEARCH_UI | {OFFICE_PREVIEW}
+                                   | xremap.FILES | meet.FILES | dialogs.FILES)
             and previous.get("compact_tray") == options["compact_tray"]):
         changed = updates.keys() | ({battery.LAYOUT} if migrate_pin else set())
         if add_meet:
             # Include the pre-existing standalone files in the rollback point even if no bytes change.
             changed.update(meet.FILES | {meet.KWINRC})
+        if update_dialogs:
+            changed.update(dialogs.FILES)
         if owner or old_remap != remap or xremap.legacy(previous):
             changed.update(xremap.SHORTCUT_FILES)
         if xremap.legacy(previous) and remap:
@@ -896,9 +940,11 @@ def install(args):
                       managed=sorted((set(previous["managed"]) | data.keys()) - changes.keys()))
         active.pop("word_preview", None)
         started = stage_install(previous, active, keys)
+        if update_dialogs:
+            dialog_plan.apply()
         for name, raw in updates.items():
-            if name in xremap.FILES and started:
-                continue  # already started by stage_install
+            if name in dialogs.FILES or (name in xremap.FILES and started):
+                continue  # staged together with the corresponding service
             if raw is None:
                 safe_path(name).unlink(missing_ok=True)
             else:
@@ -929,6 +975,8 @@ def install(args):
         active["added_artcraft_pin"] = previous.get("added_artcraft_pin", False) or not any(
             item.removeprefix("applications:") == artcraft.APP for item in favorites())
     started = stage_install(previous, active, keys)
+    if dialog_plan:
+        dialog_plan.apply()
     for name, raw in changes.items():
         path = safe_path(name)
         if raw is None:
@@ -939,6 +987,8 @@ def install(args):
                 target.write(raw)
     battery_updated = tray_updated = meet_updated = False
     for name, raw in data.items():
+        if name in dialogs.FILES:
+            continue
         path = safe_path(name)
         if not path.exists() or path.read_bytes() != raw:
             write(path, raw, 0o644)

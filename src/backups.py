@@ -194,12 +194,13 @@ def restore_keyboard(current, target, recovery, files):
 
 
 def restore(original, dry_run, snapshot=None):
+    import dialogs
     root, files, manifest = restore_plan(original, snapshot)
     # These updates leave the user's application favorites alone.
     meet_settings = meet.FILES <= files.keys()
     partial = all(n in (battery.LAYOUT, touchpad.FILE, OFFICE_PREVIEW) or battery.owns(n) or tray.owns(n)
                   or n in SEARCH_UI or n in artcraft.SEARCH_FILES or n in xremap.FILES or n in xremap.SHORTCUT_FILES
-                  or n in meet.FILES or (meet_settings and n == meet.KWINRC)
+                  or n in dialogs.FILES or n in meet.FILES or (meet_settings and n == meet.KWINRC)
                   for n in files)
     count = "1 ruta" if len(files) == 1 else f"{len(files)} rutas"
     print(f"Restauración: {root} · {count}" + ("" if partial else " y favoritos globales"))
@@ -266,7 +267,7 @@ def restore(original, dry_run, snapshot=None):
             save_json(ACTIVE, manifest["previous"])
         else:
             ACTIVE.unlink()
-    units = {".local/share/systemd/user/plasma-w11-ksplash.path"} | xremap.FILES
+    units = {".local/share/systemd/user/plasma-w11-ksplash.path", dialogs.UNIT, dialogs.WANTS} | xremap.FILES
     if files.keys() & units and shutil.which("systemctl"):
         if subprocess.run(["systemctl", "--user", "daemon-reload"]).returncode:
             print("Recarga las unidades de usuario al iniciar sesión: systemctl --user daemon-reload")

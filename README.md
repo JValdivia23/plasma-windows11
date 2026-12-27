@@ -39,7 +39,7 @@ Use your **Plasma 6.8.x Wayland** session. You need a single panel with Kickoff,
 |---|---|---:|---|
 | `base` | Desktop or laptop | 46 px | Simulation |
 | `surface-go3` | Microsoft Surface Go 3 with on-screen keyboard | 48 px | Tested on CachyOS with Plasma 6.8.4 |
-| `huawei-d14` | Huawei MateBook D14 with a [floating Meet window](docs/guide.md#google-meet-on-the-matebook) | 44 px | Tested on CachyOS with Plasma 6.8.4 |
+| `huawei-d14` | Huawei MateBook D14 with a [floating Meet window](docs/guide.md#google-meet-on-the-matebook) and [file chooser recovery](docs/guide.md#file-chooser) | 44 px | Tested on CachyOS with Plasma 6.8.4 |
 
 **1. Clone the project and preview the installation.** Replace `base` with your profile in both steps. Run the scripts as your regular user, without `sudo`.
 
@@ -72,6 +72,10 @@ The profile keeps your language, keyboard layout, and display scaling. It enable
 
 `./icons.sh` adds Word, Excel and PowerPoint document icons and colorful places in the Nautilus sidebar. If you have Windows 11, you can import icons from your installation for use on that computer. [Requirements, import, and removal](docs/guide.md#files-icons).
 
+### Bring back Open and Save dialogs
+
+The `huawei-d14` profile brings KDE’s file chooser or a pending overwrite confirmation to the front when you return to the waiting application. On other computers, you can enable this with `./dialogs.sh`. [Scope, privacy, and removal](docs/guide.md#file-chooser).
+
 ### Optional microphone for video calls
 
 On a MateBook D14 with PipeWire and WirePlumber, `./audio.sh` adds **Clear Voice (RNNoise)** with noise suppression, gain, and a peak limiter. Select it in your calling app to start processing. Your original microphone and output stay available. Install it separately without reapplying the desktop profile. [Packages, testing, and removal](docs/guide.md#microphone-for-video-calls).
@@ -97,7 +101,7 @@ When an app has focus, `Alt+F4` closes its window. [See all shortcuts](docs/guid
 
 ## Restore your desktop
 
-Remove optional modules separately: `./icons.sh --stock` for Files icons and `./audio.sh --stock` for the microphone.
+Remove optional modules separately: `./icons.sh --stock` for Files icons and `./audio.sh --stock` for the microphone. Use `./dialogs.sh --stock` only for a standalone file chooser installation outside profile management.
 
 To restore just the KDE system tray or battery indicator, run `./tray.sh --stock` or `./battery.sh --stock` in your current session. Run the same command without `--stock` to re-enable the profile’s version.
 
